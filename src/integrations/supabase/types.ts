@@ -24,6 +24,7 @@ export type Database = {
           target_id: string | null
           target_type: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id: string
@@ -52,6 +53,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -75,6 +77,7 @@ export type Database = {
           refunded: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           at?: string
           id?: string
@@ -101,6 +104,7 @@ export type Database = {
           thesis: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           caveats?: string[]
           channels?: string[]
@@ -138,6 +142,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_name?: string | null
           concerns?: string | null
@@ -172,6 +177,7 @@ export type Database = {
           ref_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -203,6 +209,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           company?: string | null
@@ -247,6 +254,7 @@ export type Database = {
           source_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           as_of: string
           id?: string
@@ -291,6 +299,7 @@ export type Database = {
           upi_reference: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string | null
           amount_inr: number
@@ -336,6 +345,7 @@ export type Database = {
           to_status: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -376,6 +386,7 @@ export type Database = {
           key_hash: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           hits?: number
           key_hash: string
@@ -399,6 +410,7 @@ export type Database = {
           source_id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           consecutive_failures?: number
@@ -434,6 +446,7 @@ export type Database = {
           source_id: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           as_of: string
           id?: string
@@ -471,6 +484,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           expires_at?: string | null
           id?: string
@@ -507,6 +521,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -527,6 +542,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -569,8 +585,8 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_mfa_admin: { Args: never; Returns: boolean }
-      public_source_summary: { Args: never; Returns: Json }
+      is_mfa_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      public_source_summary: { Args: Record<PropertyKey, never>; Returns: Json }
       reserve_brief_claim: {
         Args: {
           p_daily_limit: number
