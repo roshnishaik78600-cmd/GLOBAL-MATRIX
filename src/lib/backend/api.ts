@@ -608,49 +608,108 @@ async function overview() {
 async function eventGraph(args: { eventId: string }) {
   const assessment = allAssessments(SCENARIOS).find((a) => a.scenario.id === args.eventId);
   if (!assessment) return null;
+  const sc = assessment.scenario;
 
-  const nodes: { id: string; label: string; kind: string; weight: number }[] = [
-    { id: assessment.scenario.id, label: "Event", kind: "Event", weight: 1 },
+  type GNode = {
+    id: string;
+    label: string;
+    kind: string;
+    weight: number;
+    description: string;
+    region: string | null;
+    criticality: number | null;
+  };
+  type GEdge = {
+    from: string;
+    to: string;
+    weight: number;
+    label: string;
+    magnitude: number;
+    impact: number | null;
+    exposure: number | null;
+    lagDays: [number, number];
+    confidence: number;
+    direction: string;
+    mechanism: string;
+    note: string | null;
+  };
+  const nodes: GNode[] = [
+    {
+      id: sc.id,
+      label: sc.title,
+      kind: "Event",
+      weight: 1,
+      description: sc.summary,
+      region: sc.regions.join(", ") || null,
+      criticality: null,
+    },
   ];
-  const edges: { from: string; to: string; weight: number; label: string }[] = [];
+  const edges: GEdge[] = [];
 
-  for (const pathway of assessment.scenario.pathways) {
+  for (const pathway of sc.pathways) {
     const channelId = `ch:${pathway.channel}`;
     nodes.push({
       id: channelId,
       label: CHANNEL_LABEL[pathway.channel],
       kind: "Channel",
       weight: pathway.magnitude,
+      description: pathway.mechanism,
+      region: null,
+      criticality: null,
     });
     edges.push({
-      from: assessment.scenario.id,
+      from: sc.id,
       to: channelId,
       weight: pathway.magnitude,
       label: "propagates via",
+      magnitude: pathway.magnitude,
+      impact: null,
+      exposure: null,
+      lagDays: pathway.lagDays,
+      confidence: pathway.confidence,
+      direction: pathway.direction,
+      mechanism: pathway.mechanism,
+      note: null,
     });
     for (const exposure of pathway.exposures) {
+      const g = getNode(exposure.nodeId);
       nodes.push({
         id: exposure.nodeId,
-        label: getNode(exposure.nodeId).label,
-        kind: getNode(exposure.nodeId).kind === "chokepoint" ? "Corridor" : "Country",
+        label: g.label,
+        kind: g.kind === "chokepoint" ? "Corridor" : "Country",
         weight: exposure.impact,
+        description: `${g.kind} · ${g.region}`,
+        region: g.region,
+        criticality: g.criticality,
       });
       edges.push({
         from: channelId,
         to: exposure.nodeId,
         weight: exposure.impact * pathway.magnitude,
         label: "exposes",
+        magnitude: pathway.magnitude,
+        impact: exposure.impact,
+        exposure: exposure.exposure,
+        lagDays: [exposure.lagDays, exposure.lagDays],
+        confidence: pathway.confidence,
+        direction: pathway.direction,
+        mechanism: pathway.mechanism,
+        note: exposure.note,
       });
     }
   }
 
-  const merged = new Map<string, (typeof nodes)[number]>();
+  const merged = new Map<string, GNode>();
   for (const n of nodes) {
     const prev = merged.get(n.id);
     if (!prev || n.weight > prev.weight) merged.set(n.id, n);
   }
 
-  return { nodes: [...merged.values()], edges };
+  return {
+    event: { id: sc.id, reference: sc.reference, title: sc.title, detectedAt: sc.detectedAt },
+    nodes: [...merged.values()],
+    edges,
+  };
 }
 
 async function supplyFlow(args: { industryId: string }) {
