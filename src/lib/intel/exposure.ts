@@ -20,14 +20,14 @@ import { CHANNELS, type Channel, type EventAssessment } from "./types";
  */
 
 /** Channels an entity is structurally sensitive to get a small amplification. */
-const AFFINITY_BOOST = 1.3;
+export const AFFINITY_BOOST = 1.3;
 
 /**
  * Normalisation ceilings are fixed constants rather than the corpus maximum,
  * so one severe event cannot silently rescale every other profile.
  */
-const COUNTRY_CEILING = 3.9;
-const INDUSTRY_CEILING = 3.15;
+export const COUNTRY_CEILING = 3.9;
+export const INDUSTRY_CEILING = 3.15;
 
 export interface ChannelLoad {
   channel: Channel;

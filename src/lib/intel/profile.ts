@@ -1,4 +1,12 @@
-import { industryExposure, nodeExposure, type ChannelLoad, type ExposureProfile } from "./exposure";
+import {
+  COUNTRY_CEILING,
+  INDUSTRY_CEILING,
+  industryExposure,
+  nodeExposure,
+  type ChannelLoad,
+  type ExposureContribution,
+  type ExposureProfile,
+} from "./exposure";
 import { getIndustry } from "./industries";
 import { getNode, isKnownNode } from "./nodes";
 import type { Channel, EventAssessment } from "./types";
@@ -59,6 +67,36 @@ export interface DependencyMatch {
   byChannel: ChannelLoad[];
   /** Events reaching this dependency, strongest first. */
   topEvents: DependencyEvent[];
+  /** Every corpus term summed into `load`, strongest first. */
+  contributions: ExposureContribution[];
+  /** Fixed normalisation ceiling used for this dependency kind. */
+  ceiling: number;
+}
+
+/** One unique event with every channel/pathway through which it reaches a dependency. */
+export interface GroupedDependencyEvent {
+  eventId: string;
+  title: string;
+  /** Sum of this event's contribution terms (raw, before normalisation). */
+  contribution: number;
+  channels: Channel[];
+  terms: ExposureContribution[];
+}
+
+/** Group contribution terms by unique event id, strongest event first. */
+export function groupByEvent(contributions: ExposureContribution[]): GroupedDependencyEvent[] {
+  const map = new Map<string, GroupedDependencyEvent>();
+  for (const c of contributions) {
+    let g = map.get(c.eventId);
+    if (!g) {
+      g = { eventId: c.eventId, title: c.title, contribution: 0, channels: [], terms: [] };
+      map.set(c.eventId, g);
+    }
+    g.contribution += c.contribution;
+    g.terms.push(c);
+    if (!g.channels.includes(c.channel)) g.channels.push(c.channel);
+  }
+  return [...map.values()].sort((a, b) => b.contribution - a.contribution);
 }
 
 /**
@@ -131,6 +169,8 @@ export function matchDependencies(
         lagDays: c.lagDays,
         viaNodeLabel: c.viaNodeLabel,
       })),
+      contributions: profile.contributions,
+      ceiling: dep.kind === "node" ? COUNTRY_CEILING : INDUSTRY_CEILING,
     });
   }
 

@@ -7,7 +7,21 @@ import { SCENARIOS } from "@/lib/intel/scenarios";
 import { allAssessments } from "@/lib/intel/engine";
 import { INDUSTRIES } from "@/lib/intel/industries";
 import { NODES } from "@/lib/intel/nodes";
-import { matchDependencies, type DeclaredDependency } from "@/lib/intel/profile";
+import {
+  groupByEvent,
+  matchDependencies,
+  type DeclaredDependency,
+  type DependencyMatch,
+} from "@/lib/intel/profile";
+import { AFFINITY_BOOST } from "@/lib/intel/exposure";
+import { CORPUS_LABEL } from "@/lib/intel/scenarios";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { CHANNEL_LABEL } from "@/lib/intel/types";
 import { profileSchema } from "@/lib/commerce";
 import { Button } from "@/components/ui/button";
@@ -60,6 +74,8 @@ function Assess() {
   const [form, setForm] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [detail, setDetail] = useState<DependencyMatch | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -236,54 +252,185 @@ function Assess() {
             </div>
           ) : (
             <div className="space-y-4">
-              {matches.map((m) => (
-                <div
-                  key={`${m.kind}:${m.refId}`}
-                  className="rounded-lg border border-border bg-card p-5"
-                >
-                  <div className="flex items-baseline justify-between">
-                    <p className="font-semibold text-foreground">
-                      {m.label}{" "}
-                      <span className="ml-1 text-xs font-normal text-muted-foreground">
-                        {m.kind === "industry"
-                          ? "your industry"
-                          : m.refId === form.home_node
-                            ? "where you operate"
-                            : "you source from"}
-                      </span>
-                    </p>
-                    <span className="font-mono text-sm text-foreground">
-                      {Math.round(m.load * 100)}%
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    Modelled exposure from {m.eventCount} event{m.eventCount === 1 ? "" : "s"} ·{" "}
-                    {m.kind === "node"
-                      ? "direct pathway in the event data"
-                      : "inferred via the industry's producers, inputs and routes"}
-                  </p>
-                  <ul className="mt-3 space-y-1.5">
-                    {m.topEvents.slice(0, 4).map((e) => (
-                      <li key={e.eventId} className="flex justify-between gap-3 text-sm">
-                        <Link
-                          to="/app/report/$eventId"
-                          params={{ eventId: e.eventId }}
-                          className="truncate text-foreground hover:text-primary"
-                        >
-                          {e.title}
-                        </Link>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {CHANNEL_LABEL[e.channel]} · {e.lagDays[0]}–{e.lagDays[1]}d
+              {matches.map((m) => {
+                const key = `${m.kind}:${m.refId}`;
+                const groups = groupByEvent(m.contributions);
+                const open = !!expanded[key];
+                const shown = open ? groups : groups.slice(0, 4);
+                return (
+                  <div key={key} className="rounded-lg border border-border bg-card p-5">
+                    <div className="flex items-baseline justify-between">
+                      <p className="font-semibold text-foreground">
+                        {m.label}{" "}
+                        <span className="ml-1 text-xs font-normal text-muted-foreground">
+                          {m.kind === "industry"
+                            ? "your industry"
+                            : m.refId === form.home_node
+                              ? "where you operate"
+                              : "you source from"}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setDetail(m)}
+                        className="font-mono text-sm text-foreground underline decoration-dotted underline-offset-4 hover:text-primary"
+                        aria-label={`Explain ${Math.round(m.load * 100)}% exposure for ${m.label}`}
+                      >
+                        {Math.round(m.load * 100)}%
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Modelled exposure from {groups.length} unique event
+                      {groups.length === 1 ? "" : "s"} ·{" "}
+                      {m.kind === "node"
+                        ? "direct pathway in the event data"
+                        : "inferred via the industry's producers, inputs and routes"}
+                    </p>
+                    {groups.length > 4 && (
+                      <p className="mt-3 text-[11px] uppercase tracking-wide text-muted-foreground">
+                        {open
+                          ? `All ${groups.length} events`
+                          : `Preview · top 4 of ${groups.length} events`}
+                      </p>
+                    )}
+                    <ul className="mt-2 space-y-1.5">
+                      {shown.map((g) => (
+                        <li key={g.eventId} className="flex justify-between gap-3 text-sm">
+                          <Link
+                            to="/app/report/$eventId"
+                            params={{ eventId: g.eventId }}
+                            className="truncate text-foreground hover:text-primary"
+                          >
+                            {g.title}
+                          </Link>
+                          <span className="shrink-0 text-right text-xs text-muted-foreground">
+                            {g.channels
+                              .map((ch) => {
+                                const t = g.terms.filter((x) => x.channel === ch);
+                                const lo = Math.min(...t.map((x) => x.lagDays[0]));
+                                const hi = Math.max(...t.map((x) => x.lagDays[1]));
+                                return `${CHANNEL_LABEL[ch]} · ${lo}–${hi}d`;
+                              })
+                              .join(" / ")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {groups.length > 4 && (
+                      <button
+                        type="button"
+                        onClick={() => setExpanded((x) => ({ ...x, [key]: !open }))}
+                        className="mt-3 text-xs text-primary hover:underline"
+                        aria-expanded={open}
+                      >
+                        {open ? "Show preview only" : `View all ${groups.length} events`}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
       </div>
+      <ExposureDetail match={detail} onClose={() => setDetail(null)} />
     </div>
+  );
+}
+
+const pct = (n: number) => `${(n * 100).toFixed(1)}%`;
+
+function ExposureDetail({
+  match,
+  onClose,
+}: {
+  match: DependencyMatch | null;
+  onClose: () => void;
+}) {
+  const groups = match ? groupByEvent(match.contributions) : [];
+  const raw = groups.reduce((s, g) => s + g.contribution, 0);
+  const verified = !!match && Math.abs(Math.min(1, raw / match.ceiling) - match.load) < 1e-9;
+  const dates = groups
+    .map((g) => SCENARIOS.find((sc) => sc.id === g.eventId)?.detectedAt)
+    .filter((d): d is string => !!d && !Number.isNaN(Date.parse(d)))
+    .sort();
+  return (
+    <Dialog open={!!match} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+        {match && (
+          <>
+            <DialogHeader>
+              <DialogTitle>
+                {match.label} · {Math.round(match.load * 100)}% modelled exposure
+              </DialogTitle>
+              <DialogDescription>
+                Modelled from demonstration scenarios — not observed causation.
+              </DialogDescription>
+            </DialogHeader>
+            {!verified ? (
+              <p className="text-sm text-muted-foreground">Calculation unavailable</p>
+            ) : (
+              <div className="space-y-4 text-sm">
+                <div className="rounded border border-border p-3 font-mono text-xs text-muted-foreground">
+                  <p>
+                    term = impact × {match.kind === "industry" ? "structural share" : "share (1)"} ×
+                    magnitude × confidence × affinity ({AFFINITY_BOOST} if channel matches, else 1)
+                  </p>
+                  <p className="mt-1">
+                    exposure = min(1, Σ terms ÷ {match.ceiling}) = min(1, {raw.toFixed(3)} ÷{" "}
+                    {match.ceiling}) = {pct(match.load)}
+                  </p>
+                </div>
+                <dl className="grid grid-cols-2 gap-2 text-xs">
+                  <dt className="text-muted-foreground">Model version</dt>
+                  <dd>{CORPUS_LABEL}</dd>
+                  <dt className="text-muted-foreground">Time period</dt>
+                  <dd>
+                    {dates.length
+                      ? `${dates[0]!.slice(0, 10)} → ${dates[dates.length - 1]!.slice(0, 10)} (scenario detection dates)`
+                      : "Unavailable"}
+                  </dd>
+                  <dt className="text-muted-foreground">Unique events</dt>
+                  <dd>{groups.length}</dd>
+                  <dt className="text-muted-foreground">By channel</dt>
+                  <dd>
+                    {match.byChannel
+                      .filter((c) => c.load > 0)
+                      .map((c) => `${CHANNEL_LABEL[c.channel]} ${pct(c.load)}`)
+                      .join(" · ") || "None"}
+                  </dd>
+                </dl>
+                <div>
+                  <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
+                    Contributing events
+                  </p>
+                  <ul className="space-y-3">
+                    {groups.map((g) => (
+                      <li key={g.eventId} className="border-t border-border pt-2">
+                        <div className="flex justify-between gap-3">
+                          <span className="font-medium text-foreground">{g.title}</span>
+                          <span className="shrink-0 font-mono text-xs">
+                            {g.contribution.toFixed(3)} ({pct(g.contribution / match.ceiling)})
+                          </span>
+                        </div>
+                        <ul className="mt-1 space-y-0.5 font-mono text-[11px] text-muted-foreground">
+                          {g.terms.map((t, i) => (
+                            <li key={i}>
+                              {CHANNEL_LABEL[t.channel]} via {t.viaNodeLabel}: {t.impact} ×{" "}
+                              {t.share} × {t.magnitude} × {t.confidence} × {t.affinity} ={" "}
+                              {t.contribution.toFixed(3)}
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
