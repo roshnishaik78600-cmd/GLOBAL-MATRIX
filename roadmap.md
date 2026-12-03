@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Repair shared Countries/Industries directory width; all sections span available width at 1920/1440/951/390px, all 19 countries and 10 industries render, collapse/filter controls work, no horizontal overflow or browser errors; 56 tests passed, data unchanged.
 - [x] Repair Countries width and readable regional rosters; filters, collapse/expand, country selection, search and profiles verified at 1920/1440/1024/390px; 56 tests passed, data unchanged.
 - [x] Polishing pass: truthful demo counters, source register retry, global source-status isolation, domain metadata, manifest/structured data, Methodology mobile overflow and safe demo billing verified
 - [x] Saved waitlist, unlimited Business daily allowance, atomic public-form/source request limits, private raw diagnostics and sanitized public summaries; tests and signed-in billing read-back passed

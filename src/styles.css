@@ -1764,8 +1764,8 @@
 .gm-layout-directory .gm-research-header {
   padding-block: 20px;
 }
-/* Countries owns a full-width directory, not a single analytical grid cell. */
-.gm-countries-page .gm-width {
+/* Directories fill the shell's available width; sections are full-width bands. */
+.gm-layout-directory .gm-width {
   max-width: none;
 }
 .gm-countries-page .gm-country-region {
@@ -1845,6 +1845,9 @@
 .gm-sector-entry {
   border-top: 1px solid var(--border);
   min-height: 310px;
+}
+.gm-layout-directory .gm-sector-entry > * {
+  min-width: 0;
 }
 .gm-sector-entry h3 {
   font-size: 24px;

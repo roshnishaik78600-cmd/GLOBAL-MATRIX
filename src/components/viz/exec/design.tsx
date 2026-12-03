@@ -201,6 +201,16 @@ function BodyGrid({ children, layout }: { children: ReactNode; layout: string })
       </div>
     );
   }
+  // Directory sections are full-width bands, including custom components whose
+  // rendered root cannot be inspected by cloneElement. Do not place them in
+  // the analytical 12-column grid or let a leftover span create implicit tracks.
+  if (layout === "directory") {
+    return (
+      <div className="gm-body gm-body-directory grid grid-cols-[minmax(0,1fr)] gap-6 [&>*]:col-span-full [&>*]:min-w-0 lg:gap-8">
+        {items}
+      </div>
+    );
+  }
   return (
     <div
       className={cn(
