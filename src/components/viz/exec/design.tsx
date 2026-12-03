@@ -63,7 +63,9 @@ export function PageFrame({
   footer,
   layout = "workspace",
   visual,
+  className,
 }: {
+  className?: string;
   layout?: "workspace" | "report" | "directory" | "laboratory" | "register" | "notebook" | "atlas";
   visual?: ReactNode;
   eyebrow: string;
@@ -80,7 +82,9 @@ export function PageFrame({
     // `min-h-full`, not `min-h-screen`: the shell owns the viewport height, so a
     // 100vh minimum here would give every page a permanent phantom scrollbar's
     // worth of empty space below its footer.
-    <ExecPage className={cn("gm-research-page flex min-h-full flex-col", `gm-layout-${layout}`)}>
+    <ExecPage
+      className={cn("gm-research-page flex min-h-full flex-col", `gm-layout-${layout}`, className)}
+    >
       <header className="gm-research-header gm-term-header border-b border-[var(--exec-hairline)]">
         {visual}
         <div className="gm-term-statusbar">

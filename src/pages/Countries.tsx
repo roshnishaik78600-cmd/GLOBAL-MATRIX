@@ -126,6 +126,7 @@ export default function Countries() {
   // rather than a second command bar.
   return (
     <PageFrame
+      className="gm-countries-page"
       layout="directory"
       eyebrow="Countries"
       title="Sovereign risk intelligence"
@@ -168,7 +169,7 @@ export default function Countries() {
     >
       {/* Plain-language orientation */}
       <QuestionStrip
-        className="border-b border-[var(--exec-hairline)] [&_*]:text-[var(--exec-ink)] [&_.label]:text-[var(--exec-ink-dim)]"
+        className="lg:col-span-12 border-b border-[var(--exec-hairline)] [&_*]:text-[var(--exec-ink)] [&_.label]:text-[var(--exec-ink-dim)]"
         answers={[
           {
             q: "What's happening?",
@@ -211,7 +212,7 @@ export default function Countries() {
       />
 
       {/* Board summary tiles */}
-      <section className="grid grid-cols-2 gap-2 px-4 py-3 lg:grid-cols-5">
+      <section className="grid grid-cols-2 gap-2 py-3 sm:grid-cols-3 xl:grid-cols-5">
         <ExecStat
           label="Economies tracked"
           value={String(countries.length)}
@@ -249,7 +250,7 @@ export default function Countries() {
       </section>
 
       {/* Regional boards */}
-      <div className="space-y-4 px-4 pb-8">
+      <div className="space-y-4 pb-8">
         {groups.length === 0 ? (
           <div className="glass p-4">
             <NoVerifiedData
@@ -290,7 +291,7 @@ export default function Countries() {
               </div>
 
               {!isCollapsed ? (
-                <div className="gm-country-roster grid grid-cols-1 gap-0">
+                <div className="gm-country-roster grid min-w-0 grid-cols-1 gap-0">
                   {group.rows.map((row, i) => (
                     <CountryCard key={row.nodeId} row={row} index={i} />
                   ))}

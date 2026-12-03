@@ -1764,6 +1764,43 @@
 .gm-layout-directory .gm-research-header {
   padding-block: 20px;
 }
+/* Countries owns a full-width directory, not a single analytical grid cell. */
+.gm-countries-page .gm-width {
+  max-width: none;
+}
+.gm-countries-page .gm-country-region {
+  grid-template-columns: minmax(160px, 200px) minmax(0, 1fr);
+  gap: 24px;
+}
+.gm-countries-page .gm-country-roster article > * {
+  min-width: 0;
+}
+.gm-countries-page .gm-country-roster article > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.gm-countries-page .gm-country-roster article > header h3 {
+  white-space: normal;
+  overflow-wrap: normal;
+}
+.gm-countries-page .gm-country-roster article > header > div:first-child > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+@media (max-width: 1279px) {
+  .gm-countries-page .gm-research-header .gm-width > .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .gm-countries-page .gm-country-region {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .gm-countries-page .gm-region-identity {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
 .gm-country-region {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);

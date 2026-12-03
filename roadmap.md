@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Repair Countries width and readable regional rosters; filters, collapse/expand, country selection, search and profiles verified at 1920/1440/1024/390px; 56 tests passed, data unchanged.
 - [x] Polishing pass: truthful demo counters, source register retry, global source-status isolation, domain metadata, manifest/structured data, Methodology mobile overflow and safe demo billing verified
 - [x] Saved waitlist, unlimited Business daily allowance, atomic public-form/source request limits, private raw diagnostics and sanitized public summaries; tests and signed-in billing read-back passed
 - [ ] Rich demo corpus — unmet: 12 events / 19 country profiles / 10 industries / 8 route nodes; requested 25 / 40 / 15 / 10 plus 30 distinct trade links need explicit hypothetical content expansion
