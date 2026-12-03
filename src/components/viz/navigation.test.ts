@@ -31,6 +31,8 @@ describe("business product navigation", () => {
     expect(routes).not.toContain("/app/analogues");
   });
   it("keeps investigation detail routes under the correct product destination", () => {
+    expect(navigationGroup("/app/my-business").primary.to).toBe("/app/my-business");
+    expect(navigationGroup("/app/business").id).toBe("business");
     expect(navigationGroup("/app/country/IN").id).toBe("exposure");
     expect(navigationGroup("/app/event/MER-4152").id).toBe("monitoring");
     expect(navigationGroup("/app/report/MER-4152").id).toBe("analysis");

@@ -115,8 +115,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "business",
     label: "My Business",
-    primary: { to: "/app/business", label: "My Business", shortLabel: "Business", icon: User },
-    prefixes: ["/app/business", "/app/billing", "/app/checkout", "/pricing"],
+    primary: { to: "/app/my-business", label: "My Business", shortLabel: "Business", icon: User },
+    prefixes: ["/app/my-business", "/app/business", "/app/billing", "/app/checkout", "/pricing"],
     items: [
       { to: "/app/billing", label: "Account & billing", icon: User },
       { to: "/pricing", label: "Plans & allowances", icon: ScrollText },

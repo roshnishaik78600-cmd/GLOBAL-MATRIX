@@ -85,6 +85,20 @@
       "when": 1795443730175,
       "tag": "0011_brief_claim_refunds_and_role_check_access",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796303046965,
+      "tag": "0012_extend_business_dependency_profile",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796303072599,
+      "tag": "0013_validate_independent_dependency_lists",
+      "breakpoints": true
     }
   ]
 }

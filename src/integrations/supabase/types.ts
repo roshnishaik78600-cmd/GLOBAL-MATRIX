@@ -137,8 +137,13 @@ export type Database = {
           home_node: string
           id: string
           industry_id: string
+          manufacturing_locations: string[]
+          operating_countries: string[]
+          product_entries: string[]
           products: string | null
           sourcing_nodes: string[]
+          suppliers: string[]
+          transport_routes: string[]
           updated_at: string
           user_id: string
         }
@@ -150,8 +155,13 @@ export type Database = {
           home_node: string
           id?: string
           industry_id: string
+          manufacturing_locations?: string[]
+          operating_countries?: string[]
+          product_entries?: string[]
           products?: string | null
           sourcing_nodes?: string[]
+          suppliers?: string[]
+          transport_routes?: string[]
           updated_at?: string
           user_id: string
         }
@@ -162,8 +172,13 @@ export type Database = {
           home_node?: string
           id?: string
           industry_id?: string
+          manufacturing_locations?: string[]
+          operating_countries?: string[]
+          product_entries?: string[]
           products?: string | null
           sourcing_nodes?: string[]
+          suppliers?: string[]
+          transport_routes?: string[]
           updated_at?: string
           user_id?: string
         }

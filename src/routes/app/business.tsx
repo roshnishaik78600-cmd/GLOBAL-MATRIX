@@ -1,19 +1,22 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { PageFrame } from "@/components/viz/exec/design";
 import { Button } from "@/components/ui/button";
 import { Network, User, ArrowUpRight } from "lucide-react";
 
 export const Route = createFileRoute("/app/business")({
+  beforeLoad: () => {
+    throw redirect({ to: "/app/my-business", replace: true });
+  },
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "My Business — GlobalMatrix" },
+      { title: "Business Workspace Redirect — GlobalMatrix" },
       {
         name: "description",
         content:
           "Your business exposure profile, account and billing in GlobalMatrix supply-chain risk intelligence.",
       },
-      { property: "og:title", content: "My Business — GlobalMatrix" },
+      { property: "og:title", content: "Business Workspace Redirect — GlobalMatrix" },
       {
         property: "og:description",
         content:

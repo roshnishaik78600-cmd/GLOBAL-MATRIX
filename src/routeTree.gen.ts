@@ -36,6 +36,7 @@ import { Route as AppEventsRouteImport } from './routes/app/events'
 import { Route as AppGraphRouteImport } from './routes/app/graph'
 import { Route as AppIndustriesRouteImport } from './routes/app/industries'
 import { Route as AppMarketsRouteImport } from './routes/app/markets'
+import { Route as AppMyBusinessRouteImport } from './routes/app/my-business'
 import { Route as AppPolicyRouteImport } from './routes/app/policy'
 import { Route as AppRiskRouteImport } from './routes/app/risk'
 import { Route as AppScenariosRouteImport } from './routes/app/scenarios'
@@ -186,6 +187,11 @@ const AppMarketsRoute = AppMarketsRouteImport.update({
   path: '/markets',
   getParentRoute: () => AppRoute,
 } as any)
+const AppMyBusinessRoute = AppMyBusinessRouteImport.update({
+  id: '/my-business',
+  path: '/my-business',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppPolicyRoute = AppPolicyRouteImport.update({
   id: '/policy',
   path: '/policy',
@@ -285,6 +291,7 @@ export interface FileRoutesByFullPath {
   '/app/graph': typeof AppGraphRoute
   '/app/industries': typeof AppIndustriesRoute
   '/app/markets': typeof AppMarketsRoute
+  '/app/my-business': typeof AppMyBusinessRoute
   '/app/policy': typeof AppPolicyRoute
   '/app/risk': typeof AppRiskRoute
   '/app/scenarios': typeof AppScenariosRoute
@@ -327,6 +334,7 @@ export interface FileRoutesByTo {
   '/app/graph': typeof AppGraphRoute
   '/app/industries': typeof AppIndustriesRoute
   '/app/markets': typeof AppMarketsRoute
+  '/app/my-business': typeof AppMyBusinessRoute
   '/app/policy': typeof AppPolicyRoute
   '/app/risk': typeof AppRiskRoute
   '/app/scenarios': typeof AppScenariosRoute
@@ -371,6 +379,7 @@ export interface FileRoutesById {
   '/app/graph': typeof AppGraphRoute
   '/app/industries': typeof AppIndustriesRoute
   '/app/markets': typeof AppMarketsRoute
+  '/app/my-business': typeof AppMyBusinessRoute
   '/app/policy': typeof AppPolicyRoute
   '/app/risk': typeof AppRiskRoute
   '/app/scenarios': typeof AppScenariosRoute
@@ -416,6 +425,7 @@ export interface FileRouteTypes {
     | '/app/graph'
     | '/app/industries'
     | '/app/markets'
+    | '/app/my-business'
     | '/app/policy'
     | '/app/risk'
     | '/app/scenarios'
@@ -458,6 +468,7 @@ export interface FileRouteTypes {
     | '/app/graph'
     | '/app/industries'
     | '/app/markets'
+    | '/app/my-business'
     | '/app/policy'
     | '/app/risk'
     | '/app/scenarios'
@@ -501,6 +512,7 @@ export interface FileRouteTypes {
     | '/app/graph'
     | '/app/industries'
     | '/app/markets'
+    | '/app/my-business'
     | '/app/policy'
     | '/app/risk'
     | '/app/scenarios'
@@ -727,6 +739,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppMarketsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/my-business': {
+      id: '/app/my-business'
+      path: '/my-business'
+      fullPath: '/app/my-business'
+      preLoaderRoute: typeof AppMyBusinessRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/policy': {
       id: '/app/policy'
       path: '/policy'
@@ -842,6 +861,7 @@ interface AppRouteChildren {
   AppGraphRoute: typeof AppGraphRoute
   AppIndustriesRoute: typeof AppIndustriesRoute
   AppMarketsRoute: typeof AppMarketsRoute
+  AppMyBusinessRoute: typeof AppMyBusinessRoute
   AppPolicyRoute: typeof AppPolicyRoute
   AppRiskRoute: typeof AppRiskRoute
   AppScenariosRoute: typeof AppScenariosRoute
@@ -871,6 +891,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppGraphRoute: AppGraphRoute,
   AppIndustriesRoute: AppIndustriesRoute,
   AppMarketsRoute: AppMarketsRoute,
+  AppMyBusinessRoute: AppMyBusinessRoute,
   AppPolicyRoute: AppPolicyRoute,
   AppRiskRoute: AppRiskRoute,
   AppScenariosRoute: AppScenariosRoute,

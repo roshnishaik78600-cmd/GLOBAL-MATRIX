@@ -169,6 +169,9 @@ function Assess() {
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
         <div id="business-dependencies" className="min-w-0 space-y-6 border-t border-border pt-6">
           <h2 className="text-lg font-semibold">Business exposure profile</h2>
+          <Button asChild variant="outline">
+            <Link to="/app/my-business">Manage all business dependencies</Link>
+          </Button>
           <div className="space-y-1.5">
             <Label>Company name (optional)</Label>
             <Input
