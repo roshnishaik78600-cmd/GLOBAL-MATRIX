@@ -64,16 +64,16 @@ export const POLL: Record<string, SourcePoll> = {
     forceFloorMs: 60 * MINUTE,
     backoffBaseMs: 15 * MINUTE,
     maxBackoffMs: 12 * HOUR,
-    maxRunMs: 2 * MINUTE,
-    cadence: "weekly — annual series, revised without notice",
+    maxRunMs: 5 * MINUTE,
+    cadence: "checks every 6 hours — annual series, revised without notice",
   },
   comtrade: {
     minIntervalMs: 12 * HOUR,
     forceFloorMs: 60 * MINUTE,
     backoffBaseMs: 30 * MINUTE,
     maxBackoffMs: 24 * HOUR,
-    maxRunMs: 2 * MINUTE,
-    cadence: "weekly — annual totals, roughly a year in arrears",
+    maxRunMs: 5 * MINUTE,
+    cadence: "checks every 12 hours — annual totals, roughly a year in arrears",
   },
   gdelt: {
     minIntervalMs: 20 * MINUTE,
@@ -83,7 +83,7 @@ export const POLL: Record<string, SourcePoll> = {
     forceFloorMs: 10 * MINUTE,
     backoffBaseMs: 10 * MINUTE,
     maxBackoffMs: 3 * HOUR,
-    maxRunMs: 2 * MINUTE,
+    maxRunMs: 8 * MINUTE,
     cadence: "every 30 minutes — continuously updated, rate-limited",
   },
   ecb: {
@@ -91,8 +91,8 @@ export const POLL: Record<string, SourcePoll> = {
     forceFloorMs: 30 * MINUTE,
     backoffBaseMs: 30 * MINUTE,
     maxBackoffMs: 12 * HOUR,
-    maxRunMs: 2 * MINUTE,
-    cadence: "every 6 hours — fixed once per business day",
+    maxRunMs: 5 * MINUTE,
+    cadence: "hourly scheduled checks; 3-hour cooldown — fixed once per business day",
   },
 };
 

@@ -36,4 +36,23 @@ describe("sourcesDue", () => {
       [],
     );
   });
+  it("refreshes exactly at the check boundary", () => {
+    expect(
+      sourcesDue(
+        [{ sourceId: "ecb", lastVerifiedAt: now - 3 * HOUR, lastAttemptAt: now - 3 * HOUR }],
+        now,
+      ),
+    ).toEqual(["ecb"]);
+  });
+  it("deduplicates repeated source entries", () => {
+    expect(
+      sourcesDue(
+        [
+          { sourceId: "worldbank", lastVerifiedAt: 0, lastAttemptAt: 0 },
+          { sourceId: "worldbank", lastVerifiedAt: 0, lastAttemptAt: 0 },
+        ],
+        now,
+      ),
+    ).toEqual(["worldbank"]);
+  });
 });

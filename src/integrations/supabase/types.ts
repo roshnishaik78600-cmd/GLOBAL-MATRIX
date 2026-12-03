@@ -602,6 +602,7 @@ export type Database = {
       }
       is_mfa_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       public_source_summary: { Args: Record<PropertyKey, never>; Returns: Json }
+      replace_verified_observation: { Args: { p_item: Json }; Returns: boolean }
       reserve_brief_claim: {
         Args: {
           p_daily_limit: number

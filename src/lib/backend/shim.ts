@@ -54,6 +54,9 @@ export function useQueryState<Args, Result>(
     },
     enabled: !!fn && !skipped,
     staleTime: 30_000,
+    // Re-read the shared stored cache, never the external publisher. This also
+    // picks up successful ingestion by another visitor or a scheduled callback.
+    refetchInterval: fn?._path.startsWith("observations.") ? 60_000 : false,
     retry: false,
     networkMode: "always",
   });

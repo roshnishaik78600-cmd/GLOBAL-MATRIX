@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
-import { refreshAttention, refreshEcb, refreshMacro, refreshTrade } from "@/lib/backend/server";
+import { coordinateSourceRefresh } from "@/lib/backend/server";
+import { z } from "zod";
 
 /**
  * Scheduled source refresh. Each source keeps its own cooldown and claim lock
@@ -14,16 +15,20 @@ export const Route = createFileRoute("/api/public/jobs/refresh-sources")({
       POST: async ({ request }) => {
         const authFailure = await authenticateCronRequest(request);
         if (authFailure) return authFailure;
-        const jobs = { ecb: refreshEcb, gdelt: refreshAttention, worldbank: refreshMacro, comtrade: refreshTrade };
+        const ids = ["ecb", "gdelt", "worldbank", "comtrade"] as const;
         // One source per call keeps each request short; a body without a
         // source refreshes all four in turn.
-        const body = (await request.json().catch(() => ({}))) as { source?: string };
-        const picked = Object.entries(jobs).filter(([id]) => !body.source || id === body.source);
-        if (picked.length === 0) return Response.json({ ok: false, error: "unknown source" }, { status: 400 });
+        const parsed = z
+          .object({ source: z.enum(ids).optional() })
+          .strict()
+          .safeParse(await request.json().catch(() => null));
+        if (!parsed.success)
+          return Response.json({ ok: false, error: "Invalid source request" }, { status: 400 });
+        const picked = ids.filter((id) => !parsed.data.source || id === parsed.data.source);
         const results: Record<string, unknown> = {};
-        for (const [id, fn] of picked) {
+        for (const id of picked) {
           try {
-            results[id] = await fn({ data: { force: false } });
+            results[id] = await coordinateSourceRefresh(id);
           } catch (e) {
             console.error(`[refresh-sources] ${id} failed`, e);
             results[id] = { error: "refresh failed" };

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { refreshOnAccess } from "@/lib/backend/server";
 import { useConvex, useQuery, useQueryState } from "@/lib/backend/shim";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/backend/api";
@@ -241,6 +243,7 @@ function useRun(
   run: (force: boolean) => Promise<unknown>,
 ): { request: (force: boolean) => Promise<void>; refreshing: boolean; outcome: RunOutcome } {
   const [outcome, setOutcome] = useState<RunOutcome>({});
+  const queryClient = useQueryClient();
 
   const request = useCallback(
     async (force: boolean) => {
@@ -260,9 +263,12 @@ function useRun(
         setOutcome({});
       } finally {
         announceRefresh(sourceId, false);
+        void queryClient.invalidateQueries({
+          predicate: (q) => String(q.queryKey[0] ?? "").startsWith("observations."),
+        });
       }
     },
-    [run, sourceId],
+    [run, sourceId, queryClient],
   );
 
   return { request, refreshing: useRefreshing(sourceId), outcome };
@@ -531,66 +537,22 @@ export function macroSeries(
 /* Freshness check on app entry                                        */
 /* ------------------------------------------------------------------ */
 
-const ENTRY_SOURCES = ["ecb", "gdelt", "worldbank", "comtrade"] as const;
 let entryChecked = false;
-
-/**
- * Once per browser session: read each source's status and ask the server to
- * refresh only those whose interval has expired. Shares the per-source
- * in-flight flag and the `attempted` set with the panels, so a panel mounting
- * at the same time cannot start a duplicate run. Never fires per render.
- */
+/** Check once on website entry; the shared server coordinator owns due decisions. */
 export function useEntryFreshnessCheck() {
-  const convex = useConvex();
+  const refresh = useServerFn(refreshOnAccess);
   const queryClient = useQueryClient();
   useEffect(() => {
     if (entryChecked) return;
     entryChecked = true;
-    void (async () => {
-      const { sourcesDue } = await import("@/lib/source-freshness");
-      const rows = await Promise.all(
-        ENTRY_SOURCES.map(async (sourceId) => {
-          try {
-            const s = await convex.query(api.observations.sourceStatus, { sourceId });
-            return s
-              ? {
-                  sourceId,
-                  lastVerifiedAt: s.lastVerifiedAt ?? 0,
-                  lastAttemptAt: s.lastAttemptAt ?? 0,
-                }
-              : null;
-          } catch {
-            return null;
-          }
-        }),
-      );
-      const due = sourcesDue(
-        rows.filter((r): r is NonNullable<typeof r> => r !== null),
-        Date.now(),
-      );
-      const actions: Record<string, () => Promise<unknown>> = {
-        worldbank: () => convex.action(api.sources.refreshMacro, { force: false }),
-        comtrade: () => convex.action(api.sources.refreshTrade, { force: false }),
-        gdelt: () => convex.action(api.sources.refreshAttention, { force: false }),
-        ecb: () => convex.action(api.sources.refreshEcb, { force: false }),
-      };
-      await Promise.all(
-        due.map(async (sourceId) => {
-          if (inFlight.has(sourceId) || attempted.has(sourceId)) return;
-          attempted.add(sourceId);
-          announceRefresh(sourceId, true);
-          try {
-            await actions[sourceId]?.();
-          } catch {
-            // Recorded server-side; previous valid readings stay in place.
-          } finally {
-            announceRefresh(sourceId, false);
-            void queryClient.invalidateQueries({
-              predicate: (q) => String(q.queryKey[0] ?? "").startsWith("observations."),
-            });
-          }
-        }),
-      );
-    })();
-  }, [convex, queryClient]);
+    void refresh()
+      .catch(() => {
+        entryChecked = false;
+      })
+      .finally(() => {
+        void queryClient.invalidateQueries({
+          predicate: (q) => String(q.queryKey[0] ?? "").startsWith("observations."),
+        });
+      });
+  }, [refresh, queryClient]);
 }

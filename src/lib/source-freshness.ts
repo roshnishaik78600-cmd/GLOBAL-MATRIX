@@ -11,13 +11,13 @@ export type FreshnessInput = { sourceId: string; lastVerifiedAt: number; lastAtt
  * The server governor still has the final say and may refuse the run.
  */
 export function sourcesDue(rows: FreshnessInput[], now: number): string[] {
-  const due: string[] = [];
+  const due = new Set<string>();
   for (const r of rows) {
     const policy = POLL[r.sourceId];
     if (!policy) continue;
-    const verifiedStale = now - r.lastVerifiedAt > policy.minIntervalMs;
+    const verifiedStale = r.lastVerifiedAt <= 0 || now - r.lastVerifiedAt >= policy.minIntervalMs;
     const recentlyTried = r.lastAttemptAt > 0 && now - r.lastAttemptAt < policy.minIntervalMs;
-    if (verifiedStale && !recentlyTried) due.push(r.sourceId);
+    if (verifiedStale && !recentlyTried) due.add(r.sourceId);
   }
-  return due;
+  return [...due];
 }

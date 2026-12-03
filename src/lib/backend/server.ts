@@ -3,6 +3,9 @@
  * outbound fetches to external data providers, writes gated by auth).
  */
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { validateOutcome } from "@/lib/ingestion-validation";
+import { sourcesDue } from "@/lib/source-freshness";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { allAssessments } from "@/lib/intel/engine";
 import { SCENARIOS, CORPUS_VERSION } from "@/lib/intel/scenarios";
@@ -198,7 +201,10 @@ export const generateBrief = createServerFn({ method: "POST" })
         .limit(1);
       const id = last?.[0]?.id;
       if (id) {
-        const { error } = await supabaseAdmin.from("brief_claims").update({ refunded: true }).eq("id", id);
+        const { error } = await supabaseAdmin
+          .from("brief_claims")
+          .update({ refunded: true })
+          .eq("id", id);
         if (error) console.error("[brief] refund failed", error.message);
       }
     };
@@ -346,11 +352,6 @@ const skip = (reason: "in_flight" | "cooling_down", retryInMs: number): RefreshR
   retryInMs,
 });
 
-const tally = (out: ConnectorOutcome[]): RefreshResult => ({
-  refreshed: out.filter((r) => r.ok).length,
-  failed: out.filter((r) => !r.ok).length,
-});
-
 type ClaimResult =
   { proceed: true } | { proceed: false; reason: "in_flight" | "cooling_down"; retryInMs: number };
 
@@ -380,8 +381,6 @@ async function claimRefresh(
   };
 }
 
-const DATA_STATUSES: readonly string[] = ["observed", "stale", "unavailable"];
-
 function countReadings(payload: string): number {
   try {
     const parsed = JSON.parse(payload);
@@ -391,56 +390,48 @@ function countReadings(payload: string): number {
   }
 }
 
-function validateOutcome(o: ConnectorOutcome): { ok: true } | { ok: false; why: string } {
-  if (!(o.sourceId in SOURCES)) return { ok: false, why: `unknown source "${o.sourceId}"` };
-  if (!o.key.trim()) return { ok: false, why: "empty key" };
-  if (!Number.isFinite(o.retrievedAt) || o.retrievedAt <= 0)
-    return { ok: false, why: "invalid retrievedAt" };
-  if (!DATA_STATUSES.includes(o.status)) return { ok: false, why: `invalid status "${o.status}"` };
-  if (o.publishedAt !== undefined && (!Number.isFinite(o.publishedAt) || o.publishedAt <= 0)) {
-    return { ok: false, why: "invalid publishedAt" };
-  }
-  if (o.problem && o.problem.length > 300) return { ok: false, why: "problem text too long" };
-  if (o.note && o.note.length > 500) return { ok: false, why: "note too long" };
-
-  if (!o.ok) {
-    if (o.status !== "unavailable")
-      return { ok: false, why: "a failed run must be recorded as unavailable" };
-    if (o.payload !== "[]") return { ok: false, why: "a failed run must not carry a payload" };
-    return { ok: true };
-  }
-
-  if (o.status !== "observed")
-    return { ok: false, why: "a successful run must be recorded as observed" };
-  let readings: unknown;
-  try {
-    readings = JSON.parse(o.payload);
-  } catch {
-    return { ok: false, why: "payload is not valid JSON" };
-  }
-  if (!Array.isArray(readings) || readings.length === 0) {
-    return { ok: false, why: "a successful run must carry at least one reading" };
-  }
-  return { ok: true };
-}
-
 async function storeObservations(
   supabaseAdmin: typeof import("@/integrations/supabase/client.server").supabaseAdmin,
   sourceId: string,
   items: ConnectorOutcome[],
-): Promise<number> {
+): Promise<RefreshResult> {
   const now = Date.now();
   const policy = POLL[sourceId];
   let stored = 0;
   let failures = 0;
 
-  for (const item of items) {
-    const check = validateOutcome(item);
+  for (const raw of items) {
+    const check = validateOutcome(raw);
+    let item = raw;
     if (!check.ok) {
       console.warn(`[observations] rejected outcome: ${check.why}`);
-      continue;
+      item = fail(
+        sourceId,
+        raw.key,
+        "The source returned invalid readings. Previous data retained.",
+      );
     }
 
+    if (item.ok) {
+      const { data: replaced, error } = await supabaseAdmin.rpc("replace_verified_observation", {
+        p_item: {
+          source_id: item.sourceId,
+          key: item.key,
+          as_of: item.asOf,
+          published_at: item.publishedAt ? new Date(item.publishedAt).toISOString() : null,
+          retrieved_at: new Date(item.retrievedAt).toISOString(),
+          note: item.note ?? null,
+          payload: item.payload,
+        },
+      });
+      if (error)
+        item = fail(
+          sourceId,
+          item.key,
+          "Validated readings could not be saved. Previous data retained.",
+        );
+      else if (replaced) stored += 1;
+    }
     const { data: prior } = await supabaseAdmin
       .from("source_runs")
       .select("*")
@@ -460,38 +451,16 @@ async function storeObservations(
         reading_count: item.ok ? countReadings(item.payload) : 0,
         problem: item.ok ? null : (item.problem ?? "No verified data."),
       };
-      if (prior) await supabaseAdmin.from("source_runs").update(run).eq("id", prior.id);
-      else await supabaseAdmin.from("source_runs").insert(run);
+      const recorded = prior
+        ? await supabaseAdmin.from("source_runs").update(run).eq("id", prior.id)
+        : await supabaseAdmin.from("source_runs").insert(run);
+      if (recorded.error) throw new Error("The refresh status could not be saved.");
     }
 
     if (!item.ok) {
       failures += 1;
       continue;
     }
-
-    const { data: existing } = await supabaseAdmin
-      .from("observations")
-      .select("id, retrieved_at")
-      .eq("source_id", item.sourceId)
-      .eq("key", item.key);
-    for (const row of existing ?? []) {
-      if (Date.parse(row.retrieved_at) <= item.retrievedAt) {
-        await supabaseAdmin.from("observations").delete().eq("id", row.id);
-      }
-    }
-
-    await supabaseAdmin.from("observations").insert({
-      source_id: item.sourceId,
-      key: item.key,
-      as_of: item.asOf,
-      published_at: item.publishedAt ? new Date(item.publishedAt).toISOString() : null,
-      retrieved_at: new Date(item.retrievedAt).toISOString(),
-      status: "observed",
-      note: item.note ?? null,
-      ok: true,
-      payload: item.payload,
-    });
-    stored += 1;
   }
 
   const { data: lock } = await supabaseAdmin
@@ -517,7 +486,7 @@ async function storeObservations(
       .eq("id", lock.id);
   }
 
-  return stored;
+  return { refreshed: stored, failed: failures };
 }
 
 /* ---- transport ---- */
@@ -533,7 +502,7 @@ const PROBLEMS = {
   empty: "The source returned no readings for this request.",
 } as const;
 
-async function getJson(
+async function getJsonAttempt(
   url: string,
 ): Promise<{ ok: true; data: unknown } | { ok: false; problem: string; status: number }> {
   const controller = new AbortController();
@@ -558,8 +527,17 @@ async function getJson(
   }
 }
 
+async function getJson(
+  url: string,
+): Promise<{ ok: true; data: unknown } | { ok: false; problem: string; status: number }> {
+  const first = await getJsonAttempt(url);
+  if (first.ok || (first.status !== 0 && first.status < 500)) return first;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  return getJsonAttempt(url);
+}
+
 function usableNumber(v: unknown, opts: { positive?: boolean } = {}): number | null {
-  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN;
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v) : NaN;
   if (!Number.isFinite(n)) return null;
   if (opts.positive && n <= 0) return null;
   return n;
@@ -616,6 +594,12 @@ async function pullWorldBank(series: (typeof WB_SERIES)[number]): Promise<Connec
 
   const meta = res.data[0] as { lastupdated?: string } | undefined;
   const rows = res.data[1] as unknown[];
+  if (Number((res.data[0] as { pages?: unknown })?.pages ?? 1) > 1)
+    return fail(
+      "worldbank",
+      series.key,
+      "The source response was incomplete. Previous data retained.",
+    );
   const isoToNode = new Map(ECONOMIES.map((e) => [e.iso3, e.node]));
   const retrievedAt = Date.now();
   const readings: Record<string, unknown>[] = [];
@@ -626,10 +610,11 @@ async function pullWorldBank(series: (typeof WB_SERIES)[number]): Promise<Connec
       date?: unknown;
       value?: unknown;
       country?: { id?: unknown };
+      indicator?: { id?: unknown };
     };
     const iso3 = typeof r.countryiso3code === "string" ? r.countryiso3code : null;
     const year = typeof r.date === "string" ? r.date : null;
-    if (!iso3 || !year) continue;
+    if (!iso3 || !year || !/^\d{4}$/.test(year) || r.indicator?.id !== series.id) continue;
     const node = isoToNode.get(iso3) ?? (typeof r.country?.id === "string" ? r.country.id : null);
     if (!node) continue;
     const value = usableNumber(r.value, {
@@ -694,7 +679,7 @@ async function pullComtrade(period: string): Promise<ConnectorOutcome> {
     Object.entries(COMTRADE_REPORTERS).map(([node, code]) => [code, node]),
   );
   const retrievedAt = Date.now();
-  const totals = new Map<string, { exports: number; imports: number }>();
+  const totals = new Map<string, { exports?: number; imports?: number }>();
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
     const r = row as { reporterCode?: unknown; flowCode?: unknown; primaryValue?: unknown };
@@ -702,29 +687,41 @@ async function pullComtrade(period: string): Promise<ConnectorOutcome> {
     if (!reporter) continue;
     const value = usableNumber(r.primaryValue, { positive: true });
     if (value === null) continue;
-    const slot = totals.get(reporter) ?? { exports: 0, imports: 0 };
-    if (r.flowCode === "X") slot.exports += value;
-    else if (r.flowCode === "M") slot.imports += value;
+    const slot = totals.get(reporter) ?? {};
+    if (r.flowCode === "X") {
+      if (slot.exports !== undefined) return fail("comtrade", `comtrade:${period}`, PROBLEMS.shape);
+      slot.exports = value;
+    } else if (r.flowCode === "M") {
+      if (slot.imports !== undefined) return fail("comtrade", `comtrade:${period}`, PROBLEMS.shape);
+      slot.imports = value;
+    } else continue;
     totals.set(reporter, slot);
   }
   if (totals.size === 0) return fail("comtrade", `comtrade:${period}`, PROBLEMS.empty);
-  const flows = [...totals.entries()].map(([reporter, t]) => ({
-    key: `${reporter}:${period}`,
-    reporter,
-    reporterIso: ISO3[reporter] ?? "",
-    partner: "World",
-    partnerIso: null,
-    period,
-    exportsUsd: Math.round(t.exports),
-    importsUsd: Math.round(t.imports),
-    provenance: {
-      sourceId: "comtrade",
-      asOf: period,
-      retrievedAt,
-      status: "observed",
-      note: "Public preview tier: sampled, abbreviated detail.",
-    },
-  }));
+  const flows = [...totals.entries()].flatMap(([reporter, t]) =>
+    t.exports === undefined || t.imports === undefined
+      ? []
+      : [
+          {
+            key: `${reporter}:${period}`,
+            reporter,
+            reporterIso: ISO3[reporter] ?? "",
+            partner: "World",
+            partnerIso: null,
+            period,
+            exportsUsd: Math.round(t.exports),
+            importsUsd: Math.round(t.imports),
+            provenance: {
+              sourceId: "comtrade",
+              asOf: period,
+              retrievedAt,
+              status: "observed",
+              note: "Public preview tier: sampled, abbreviated detail.",
+            },
+          },
+        ],
+  );
+  if (!flows.length) return fail("comtrade", `comtrade:${period}`, PROBLEMS.empty);
   return {
     sourceId: "comtrade",
     key: `comtrade:${period}`,
@@ -746,16 +743,14 @@ function gdeltStamp(raw: string): number | undefined {
 
 const GDELT_MIN_INTERVAL_MS = 8_000;
 const GDELT_RETRIES = 2;
-let gdeltLastCall = 0;
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function gdeltGet(
   path: string,
 ): Promise<{ ok: true; data: unknown } | { ok: false; problem: string }> {
   for (let attempt = 0; attempt <= GDELT_RETRIES; attempt++) {
-    const since = GDELT_MIN_INTERVAL_MS - (Date.now() - gdeltLastCall);
-    if (since > 0) await wait(since);
-    gdeltLastCall = Date.now();
+    await wait(GDELT_MIN_INTERVAL_MS);
     const res = await getJson(`https://api.gdeltproject.org/api/v2/${path}`);
     if (res.ok) return { ok: true, data: res.data };
     if (res.status === 429 && attempt < GDELT_RETRIES) {
@@ -878,7 +873,7 @@ const ATTENTION_TOPICS = ["trade war", "sanctions"];
 
 /* ---- ECB (SDMX, text transport) ---- */
 
-async function getText(
+async function getTextAttempt(
   url: string,
 ): Promise<{ ok: true; data: string } | { ok: false; problem: string }> {
   const controller = new AbortController();
@@ -897,6 +892,16 @@ async function getText(
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function getText(
+  url: string,
+): Promise<{ ok: true; data: string } | { ok: false; problem: string }> {
+  const first = await getTextAttempt(url);
+  if (first.ok || first.problem === PROBLEMS.throttled || first.problem === PROBLEMS.http)
+    return first;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  return getTextAttempt(url);
 }
 
 const ECB_BASE = "https://data-api.ecb.europa.eu/service/data";
@@ -1037,53 +1042,82 @@ async function latestComtradeYear(): Promise<string> {
   return String(new Date().getUTCFullYear() - 1);
 }
 
-/* ---- the four refresh server functions ---- */
-
+/* One coordinator shared by entry requests, manual refreshes and schedules. */
+export async function coordinateSourceRefresh(
+  sourceId: "worldbank" | "comtrade" | "gdelt" | "ecb",
+  force = false,
+): Promise<RefreshResult> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const claim = await claimRefresh(supabaseAdmin, sourceId, force);
+  if (!claim.proceed) return skip(claim.reason, claim.retryInMs);
+  let out: ConnectorOutcome[] = [];
+  try {
+    if (sourceId === "worldbank")
+      for (const series of WB_SERIES) out.push(await pullWorldBank(series));
+    if (sourceId === "comtrade") out = [await pullComtrade(await latestComtradeYear())];
+    if (sourceId === "ecb") out = [await pullEcbFx(), ...(await pullEcbYield())];
+    if (sourceId === "gdelt") {
+      for (const topic of ATTENTION_TOPICS) out.push(await pullGdeltHeadlines(topic));
+      for (const topic of ATTENTION_TOPICS) out.push(await pullGdeltAttention(topic));
+    }
+  } catch {
+    out.push(fail(sourceId, "refresh", "The provider request failed. Previous data retained."));
+  }
+  return storeObservations(supabaseAdmin, sourceId, out);
+}
+const refreshInput = z.object({ force: z.boolean().optional() }).strict().default({});
 export const refreshMacro = createServerFn({ method: "POST" })
-  .validator((d?: { force?: boolean }) => validateRefreshInput(d))
-  .handler(async ({ data }): Promise<RefreshResult> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const claim = await claimRefresh(supabaseAdmin, "worldbank", !!data.force);
-    if (!claim.proceed) return skip(claim.reason, claim.retryInMs);
-    const out: ConnectorOutcome[] = [];
-    for (const series of WB_SERIES) out.push(await pullWorldBank(series));
-    await storeObservations(supabaseAdmin, "worldbank", out);
-    return tally(out);
-  });
-
+  .inputValidator((d: unknown) => refreshInput.parse(d))
+  .handler(({ data }) => coordinateSourceRefresh("worldbank", data.force));
 export const refreshTrade = createServerFn({ method: "POST" })
-  .validator((d?: { force?: boolean }) => validateRefreshInput(d))
-  .handler(async ({ data }): Promise<RefreshResult> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const claim = await claimRefresh(supabaseAdmin, "comtrade", !!data.force);
-    if (!claim.proceed) return skip(claim.reason, claim.retryInMs);
-    const out = [await pullComtrade(await latestComtradeYear())];
-    await storeObservations(supabaseAdmin, "comtrade", out);
-    return tally(out);
-  });
-
+  .inputValidator((d: unknown) => refreshInput.parse(d))
+  .handler(({ data }) => coordinateSourceRefresh("comtrade", data.force));
 export const refreshAttention = createServerFn({ method: "POST" })
-  .validator((d?: { force?: boolean }) => validateRefreshInput(d))
-  .handler(async ({ data }): Promise<RefreshResult> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const claim = await claimRefresh(supabaseAdmin, "gdelt", !!data.force);
-    if (!claim.proceed) return skip(claim.reason, claim.retryInMs);
-    const out: ConnectorOutcome[] = [];
-    for (const topic of ATTENTION_TOPICS) out.push(await pullGdeltHeadlines(topic));
-    for (const topic of ATTENTION_TOPICS) out.push(await pullGdeltAttention(topic));
-    await storeObservations(supabaseAdmin, "gdelt", out);
-    return tally(out);
-  });
-
+  .inputValidator((d: unknown) => refreshInput.parse(d))
+  .handler(({ data }) => coordinateSourceRefresh("gdelt", data.force));
 export const refreshEcb = createServerFn({ method: "POST" })
-  .validator((d?: { force?: boolean }) => validateRefreshInput(d))
-  .handler(async ({ data }): Promise<RefreshResult> => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const claim = await claimRefresh(supabaseAdmin, "ecb", !!data.force);
-    if (!claim.proceed) return skip(claim.reason, claim.retryInMs);
-    const out = [await pullEcbFx(), ...(await pullEcbYield())];
-    await storeObservations(supabaseAdmin, "ecb", out);
-    return tally(out);
-  });
-
+  .inputValidator((d: unknown) => refreshInput.parse(d))
+  .handler(({ data }) => coordinateSourceRefresh("ecb", data.force));
+export const refreshOnAccess = createServerFn({ method: "POST" }).handler(async () => {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const [observations, runs] = await Promise.all([
+    supabaseAdmin
+      .from("observations")
+      .select("source_id,retrieved_at")
+      .eq("ok", true)
+      .order("retrieved_at", { ascending: false })
+      .limit(100),
+    supabaseAdmin
+      .from("source_runs")
+      .select("source_id,retrieved_at")
+      .order("retrieved_at", { ascending: false })
+      .limit(100),
+  ]);
+  if (observations.error || runs.error) throw new Error("Source freshness could not be checked.");
+  const ids = ["worldbank", "comtrade", "gdelt", "ecb"] as const;
+  const due = sourcesDue(
+    ids.map((sourceId) => {
+      const successfulDates = observations.data
+        .filter((r) => r.source_id === sourceId)
+        .map((r) => Date.parse(r.retrieved_at));
+      return {
+        sourceId,
+        lastVerifiedAt: successfulDates.length ? Math.min(...successfulDates) : 0,
+        lastAttemptAt: Math.max(
+          0,
+          ...runs.data
+            .filter((r) => r.source_id === sourceId)
+            .map((r) => Date.parse(r.retrieved_at)),
+        ),
+      };
+    }),
+    Date.now(),
+  );
+  const results = await Promise.all(
+    ids
+      .filter((id) => due.includes(id))
+      .map(async (id) => ({ sourceId: id, ...(await coordinateSourceRefresh(id)) })),
+  );
+  return { results };
+});
 export type { DataStatus };

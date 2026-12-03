@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useConvex, useQueryState } from "@/lib/backend/shim";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
@@ -12,6 +13,8 @@ import { freshnessOf, type Freshness } from "@/lib/freshness";
 import { timestamp } from "@/lib/format";
 import { LiveSignal } from "@/components/viz/Live";
 import { useSourceControl } from "@/hooks/use-verified-data";
+import { retrievalStamp } from "@/lib/trade-presentation";
+import { POLL } from "@/lib/sources-poll";
 
 /**
  * Data sources and their live status.
@@ -84,7 +87,7 @@ const KINDS = [
   {
     status: "observed" as const,
     tone: "var(--exec-emerald)",
-    body: "Reported by a named public source and shown with the period it covers. If the source could not be reached, the figure is hidden rather than estimated.",
+    body: "Reported by a named public source with its observation period. Failed refreshes retain the last valid reading and its original retrieval date.",
   },
   {
     status: "model" as const,
@@ -132,6 +135,7 @@ function RefreshAllButton() {
   const [asked, setAsked] = useState<{ refused: number; total: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const convex = useConvex();
+  const queryClient = useQueryClient();
 
   const onClick = async () => {
     setBusy(true);
@@ -147,6 +151,9 @@ function RefreshAllButton() {
       ].map((p) => p.catch(() => undefined)),
     );
     setBusy(false);
+    void queryClient.invalidateQueries({
+      predicate: (q) => String(q.queryKey[0] ?? "").startsWith("observations."),
+    });
     setAsked({
       refused: results.filter((r) => r?.skipped !== undefined).length,
       total: results.length,
@@ -155,7 +162,7 @@ function RefreshAllButton() {
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <button
+      <Button
         type="button"
         onClick={() => void onClick()}
         disabled={busy}
@@ -163,7 +170,7 @@ function RefreshAllButton() {
       >
         <RefreshCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden />
         Re-fetch from all connected sources
-      </button>
+      </Button>
       {asked ? (
         <span className="exec-label text-[var(--exec-ink-dim)]">
           {asked.refused === 0
@@ -271,10 +278,9 @@ export default function DataSources() {
           <div className="flex flex-wrap items-center gap-3 border-t border-[var(--exec-hairline)] px-4 py-3">
             <RefreshAllButton />
             <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-[var(--exec-ink-dim)]">
-              Each source is polled on the schedule its publisher actually keeps — weekly for the
-              annual datasets, every 30 minutes for GDELT — and a source that fails is backed off
-              instead of retried in a loop. Asking now is a request, not a command: the server
-              refuses it if a fetch is already running or the source is still in backoff.
+              Website entry checks for due updates; scheduled checks provide a fallback. Check
+              intervals are not publication frequencies. Annual statistics remain historical; failed
+              providers keep their last valid readings and are retried with backoff.
             </p>
           </div>
         </div>
@@ -396,6 +402,16 @@ function SourceCard({
 
       <dl className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
+          <dt className="exec-label shrink-0">Refresh freshness</dt>
+          <dd className="text-right text-xs text-muted-foreground">
+            {!hasReading
+              ? "No valid dataset"
+              : Date.now() - row.lastSuccessAt >= (POLL[source.id]?.minIntervalMs ?? Infinity)
+                ? "Due for a check · cached data"
+                : "Within check interval"}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
           <dt className="exec-label shrink-0">Verified datasets</dt>
           <dd className="exec-num text-sm">{row?.readingCount ?? 0}</dd>
         </div>
@@ -408,7 +424,7 @@ function SourceCard({
         <div className="flex items-baseline justify-between gap-3">
           <dt className="exec-label shrink-0">Last verified fetch</dt>
           <dd className="exec-num min-w-0 truncate text-right text-[13px] text-[var(--exec-ink)]">
-            {hasReading ? timestamp(row.lastSuccessAt) : "No successful fetch"}
+            {hasReading ? retrievalStamp(row.lastSuccessAt) : "No successful fetch"}
           </dd>
         </div>
         {/* Attempted and verified are deliberately two rows. A source that was
@@ -418,7 +434,7 @@ function SourceCard({
         <div className="flex items-baseline justify-between gap-3">
           <dt className="exec-label shrink-0">Last attempt</dt>
           <dd className="exec-num min-w-0 truncate text-right text-[13px] text-[var(--exec-ink-dim)]">
-            {row && row.lastAttemptAt > 0 ? timestamp(row.lastAttemptAt) : "Not yet attempted"}
+            {row && row.lastAttemptAt > 0 ? retrievalStamp(row.lastAttemptAt) : "Not yet attempted"}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
