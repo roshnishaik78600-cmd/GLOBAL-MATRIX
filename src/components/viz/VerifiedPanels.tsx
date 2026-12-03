@@ -17,7 +17,7 @@ import {
 } from "@/hooks/use-verified-data";
 import { LiveSignal } from "@/components/viz/Live";
 import { getNode } from "@/lib/intel/nodes";
-import { pct } from "@/lib/format";
+import { reportedPercent, verifiedGrowth } from "@/lib/markets-presentation";
 
 /**
  * Panels backed by verified external data.
@@ -151,7 +151,7 @@ export function MacroPanel({ limit = 7 }: { limit?: number }) {
     );
   }
 
-  const series = macroSeries(macro.data);
+  const series = macroSeries(verifiedGrowth(macro.data));
   const growth = [...series.values()]
     .filter((s) => s.latest.indicatorKey === "gdpGrowth")
     .sort((a, b) => Math.abs(b.latest.value) - Math.abs(a.latest.value))
@@ -209,7 +209,7 @@ export function MacroPanel({ limit = 7 }: { limit?: number }) {
                   <MiniSpark values={history.map((h) => h.value)} />
                 </span>
                 <span className="num w-14 shrink-0 text-right text-[12px]">
-                  {pct(latest.value, 1)}
+                  {reportedPercent(latest.value, 1)}
                 </span>
                 <Delta history={history} />
               </div>

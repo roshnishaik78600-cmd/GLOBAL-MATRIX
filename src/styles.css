@@ -1785,6 +1785,23 @@
 .gm-trade-page .gm-width {
   max-width: none;
 }
+.gm-markets-page .gm-width {
+  max-width: none;
+}
+.gm-markets-page .panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.gm-markets-page .panel-head > * {
+  min-width: 0;
+}
+.gm-markets-page .panel-head > :last-child {
+  flex-shrink: 0;
+}
+.gm-markets-page .panel-head .label {
+  white-space: normal;
+}
 .gm-trade-page .gm-body {
   align-items: start;
 }

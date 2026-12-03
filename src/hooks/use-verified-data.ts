@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useConvex, useQuery } from "@/lib/backend/shim";
+import { useConvex, useQuery, useQueryState } from "@/lib/backend/shim";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/backend/api";
 import type { FxPoint, YieldPoint } from "@/lib/ecb";
@@ -329,8 +329,10 @@ function useVerified<E>({
   windowMs: number;
   run: (force: boolean) => Promise<unknown>;
 }): Verified<E[]> {
-  const rows = useQuery(api.observations.observations, { sourceId });
-  const health = useQuery(api.observations.sourceStatus, { sourceId });
+  const rowsQuery = useQueryState(api.observations.observations, { sourceId });
+  const healthQuery = useQueryState(api.observations.sourceStatus, { sourceId });
+  const rows = rowsQuery.data;
+  const health = healthQuery.data;
   const [pausedHere, setPausedHere] = useSourcePaused(sourceId);
   const { request: runOnce, refreshing, outcome } = useRun(sourceId, run);
   const started = useRef(false);
@@ -354,19 +356,29 @@ function useVerified<E>({
     void runOnce(false);
   }, [rows, pausedHere, sourceId, windowMs, runOnce]);
 
-  const refresh = useCallback(() => runOnce(true), [runOnce]);
+  const refetchRows = rowsQuery.refetch;
+  const refetchHealth = healthQuery.refetch;
+  const refresh = useCallback(async () => {
+    await runOnce(true);
+    await Promise.all([refetchRows(), refetchHealth()]);
+  }, [runOnce, refetchRows, refetchHealth]);
 
-  const readings = rows === undefined ? null : parse<E>(rows, prefix);
+  const matchingRows = (rows ?? []).filter((r) => r.ok && r.key.startsWith(prefix));
+  const readings = rows === undefined && !rowsQuery.error ? null : parse<E>(matchingRows, prefix);
 
   return {
     sourceId,
     data: readings,
     status: readings === null ? "" : readings.length > 0 ? "observed" : "unavailable",
-    asOf: latestAsOf(rows ?? []),
+    asOf: latestAsOf(matchingRows),
     // The newest verified fetch. Not the newest attempt: a failed attempt is
     // not a reason to tell a reader their data is fresh.
-    retrievedAt: health?.lastVerifiedAt ?? newest(rows ?? []),
-    problem: health?.problem,
+    retrievedAt: newest(matchingRows),
+    problem: rowsQuery.error
+      ? "Stored readings could not be loaded. Retry this source."
+      : healthQuery.error
+        ? "Source refresh status could not be loaded; stored observations remain available."
+        : health?.problem,
     refreshing,
     lastVerifiedAt: health?.lastVerifiedAt ?? 0,
     lastAttemptAt: health?.lastAttemptAt ?? 0,

@@ -1,263 +1,255 @@
 import { Link } from "@/lib/router-shim";
-import { useQuery } from "@/lib/backend/shim";
+import { useQueryState } from "@/lib/backend/shim";
 import { api } from "@/lib/backend/api";
 import { PageFrame } from "@/components/viz/exec/design";
 import { Panel, Skeleton } from "@/components/viz/core";
-import { NoVerifiedData, QuestionStrip } from "@/components/viz/Unavailable";
-import { MacroTable } from "@/components/viz/VerifiedPanels";
-import { MacroTrend } from "@/components/viz/MacroTrend";
-import { TemporalSlider } from "@/components/viz/TemporalSlider";
-import { useAttentionData, useRateData, useYieldData } from "@/hooks/use-verified-data";
-import { freshnessOf } from "@/lib/freshness";
-import { FreshnessTag } from "@/components/viz/exec/system";
+import { Button } from "@/components/ui/button";
+import { EvidenceLine, MarketsGrowth, SourceDates } from "@/components/viz/exec/MarketsEvidence";
+import {
+  useAttentionData,
+  useMacroData,
+  useRateData,
+  useYieldData,
+} from "@/hooks/use-verified-data";
 import { ECB_FX } from "@/lib/ecb";
-import { CHANNEL_LABEL } from "@/lib/intel/types";
+import { attentionGroups, reportedPercent } from "@/lib/markets-presentation";
+import { retrievalStamp } from "@/lib/trade-presentation";
 
-/**
- * Markets, honestly.
- *
- * There is still no market price feed connected to this build, and this page
- * will not pretend otherwise. What it can show is real: official euro reference
- * rates fixed daily by the European Central Bank, the euro area government bond
- * curve, reported economic growth, the model's finance-channel pressure, and how
- * much news coverage the watched topics are receiving.
- *
- * The distinction matters and is stated on the board itself: an ECB reference
- * rate is a central bank's daily fixing, not an executable quote, and an annual
- * macro aggregate is not a market price. Neither is called "the market" here.
- */
 export default function Markets() {
   const attention = useAttentionData();
+  const macro = useMacroData();
   const rates = useRateData();
   const yields = useYieldData();
-  const risk = useQuery(api.intel.riskBoard);
-
-  const financeEvents = (risk?.rows ?? [])
+  const risk = useQueryState(api.intel.riskBoard);
+  const financeEvents = (risk.data?.rows ?? [])
     .filter((r) => r.channelPressure.finance > 0.35)
+    .sort((a, b) => b.channelPressure.finance - a.channelPressure.finance)
     .slice(0, 8);
-
-  const attentionSeries = aggregateHourly(attention.data ?? []);
-
-  // Newest fix per currency. The cache holds one row per key, so this is a
-  // de-dup rather than a sort — but the `Date` parse keeps it correct if a
-  // future refresh ever stores several observations per key.
   const fxBySeries = new Map((rates.data ?? []).map((p) => [p.series, p] as const));
-  // `flatMap` rather than map-then-filter: it discards the undefined entries at
-  // the type level, so the render below never has to re-prove that a point is
-  // present before reading it.
   const fxRows = ECB_FX.flatMap((c) => {
     const point = fxBySeries.get(c.code);
     return point ? [{ code: c.code, label: c.label, point }] : [];
   });
-  const yieldPoints = [...(yields.data ?? [])].sort((a, b) => a.tenor.localeCompare(b.tenor));
-
-  const rateFreshness = rates.retrievedAt ? freshnessOf(rates.retrievedAt, "ecb") : "unavailable";
+  const yieldPoints = [...(yields.data ?? [])].sort(
+    (a, b) => tenorYears(a.tenor) - tenorYears(b.tenor),
+  );
+  const attentionSeries = attentionGroups(attention.data ?? []);
 
   return (
     <PageFrame
       layout="register"
+      className="gm-markets-page"
       eyebrow="Markets"
       title="Markets"
-      lede="Official euro reference rates, the euro area yield curve, and measured news attention — with the market price feed stated as absent rather than approximated."
+      lede="Official ECB rates and yields, reported economic growth, and measured coverage — separate from scenario finance pressure."
+      controls={
+        <div className="flex min-w-0 flex-wrap gap-x-6 gap-y-2 py-3 text-xs text-muted-foreground">
+          <span>ECB · reference observations</span>
+          <span>World Bank · historical annual data</span>
+          <span>GDELT · measured coverage</span>
+          <span>Market prices · not connected</span>
+        </div>
+      }
     >
-      <QuestionStrip
-        className="border-b border-rule"
-        answers={[
-          {
-            q: "What's happening?",
-            a: financeEvents[0]
-              ? `${financeEvents[0].title} carries the strongest finance-channel pressure in the corpus.`
-              : "No event currently carries material finance-channel pressure.",
-            href: financeEvents[0] ? `/app/event/${financeEvents[0].id}` : undefined,
-          },
-          {
-            q: "What are rates?",
-            a: rates.asOf
-              ? `ECB euro reference rates fixed ${rates.asOf}. Official central-bank fixings, not market quotes.`
-              : "No reference-rate fix stored yet.",
-          },
-          {
-            q: "What's changing?",
-            a: attentionSeries.length
-              ? `${attentionSeries[attentionSeries.length - 1].value.toFixed(
-                  0,
-                )} mentions in the most recent hour of tracked coverage.`
-              : "No attention series is stored yet.",
-          },
-          {
-            q: "Who's affected?",
-            a: "Finance-channel exposure is ranked per economy on the risk board.",
-            href: "/app/risk",
-          },
-          {
-            q: "Why it matters?",
-            a: "Reference rates are official and daily, but they are not prices you could trade. Coverage volume and reported growth are what can actually be evidenced.",
-            href: "/app/data",
-          },
-        ]}
-      />
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* ------------------------------------------------------ RATE BOARD -- */}
-        <section className="lg:col-span-7">
-          <div className="card flex h-full min-w-0 flex-col">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--exec-hairline)] px-4 py-3">
-              <h2 className="min-w-0 text-[15px] font-semibold text-[var(--exec-ink)]">
-                Euro reference rates
-              </h2>
-              <span className="flex shrink-0 items-center gap-2">
-                <span className="exec-label text-[var(--exec-ink-dim)]">
-                  {rates.asOf ? `fixed ${rates.asOf}` : "resolving"}
-                </span>
-                <FreshnessTag freshness={rateFreshness} />
-              </span>
-            </div>
-
-            {rates.data === undefined ? (
-              <Skeleton className="m-4 h-64 w-full" />
-            ) : fxRows.length === 0 ? (
-              <NoVerifiedData
-                title="Reference rates"
-                domain="central-bank rate"
-                action={
-                  <p className="text-[13px] leading-relaxed text-muted-foreground">
-                    {rates.problem ??
-                      "The European Central Bank connector has not returned a reading. The board stays empty rather than showing a remembered rate."}
-                  </p>
-                }
-              />
+      {/* One explicit full-width host prevents custom components taking a single grid cell. */}
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 lg:col-span-12 lg:grid-cols-12">
+        <section className="min-w-0 lg:col-span-7" aria-label="ECB exchange rates">
+          <Panel title="ECB exchange rates" meta="REFERENCE · OBSERVED" className="min-w-0">
+            <p className="px-4 pt-3 text-xs text-muted-foreground">
+              Currency units per €1 · observation date shown per rate
+            </p>
+            {rates.data === null ? (
+              <Skeleton className="h-48 w-full" />
+            ) : !fxRows.length ? (
+              <p className="px-4 py-6 text-sm text-muted-foreground">
+                No verified ECB exchange rates available.
+              </p>
             ) : (
-              <>
-                <dl className="grid grid-cols-2 divide-y divide-[var(--exec-hairline)] sm:grid-cols-3 sm:divide-y-0 lg:grid-cols-3">
-                  {fxRows.map((row, i) => (
-                    <div
-                      key={row.code}
-                      className={`flex min-w-0 flex-col gap-1 p-4 ${
-                        i > 0 ? "sm:border-l sm:border-[var(--exec-hairline)]" : ""
-                      }`}
-                    >
-                      <dt className="exec-label min-w-0 truncate text-[var(--exec-ink-dim)]">
-                        {row.label}
-                      </dt>
-                      <dd className="flex items-baseline gap-1.5">
-                        <span className="exec-num text-[1.5rem] leading-none font-bold tracking-[-0.02em] text-[var(--exec-ink)]">
-                          {row.point.value.toLocaleString("en-GB", {
-                            maximumFractionDigits: 4,
-                          })}
-                        </span>
-                        <span className="exec-label">{row.code}/EUR</span>
-                      </dd>
-                      <dd className="exec-label text-[var(--exec-ink-dim)]">{row.point.date}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <div className="mt-auto border-t border-[var(--exec-hairline)] px-4 py-3">
-                  <p className="text-[12px] leading-relaxed text-[var(--exec-ink-dim)]">
-                    <span className="text-[var(--exec-ink)]">OBSERVED</span> — fixed by the European
-                    Central Bank at 14:15 CET on TARGET business days. Units are {`currency`} per
-                    one euro. These are official reference rates, not executable quotes, and no
-                    rouble rate is tracked: the Bank suspended that fixing in March 2022.
-                  </p>
-                </div>
-              </>
+              <dl className="grid grid-cols-2 sm:grid-cols-3">
+                {fxRows.map((row) => (
+                  <div key={row.code} className="min-w-0 border-b border-border p-4">
+                    <dt className="text-xs text-muted-foreground">{row.label}</dt>
+                    <dd className="mt-2 font-mono text-xl font-semibold">
+                      {row.point.value.toLocaleString("en-GB", { maximumFractionDigits: 4 })}
+                    </dd>
+                    <dd className="mt-1 text-xs text-muted-foreground">{row.code}/EUR</dd>
+                    <dd className="mt-2 text-xs text-muted-foreground">
+                      Observed {row.point.date}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             )}
-          </div>
+            <SourceDates source={rates}>
+              <p>
+                ECB daily foreign-exchange reference fixings. These are not executable quotes or
+                intraday prices. Missing currency readings are omitted.
+              </p>
+              <ul className="space-y-1">
+                {fxRows.map(({ code, point }) => (
+                  <li key={code}>
+                    {code}: observed {point.date}; retrieved{" "}
+                    {retrievalStamp(point.provenance.retrievedAt)}.
+                  </li>
+                ))}
+              </ul>
+            </SourceDates>
+          </Panel>
         </section>
-
-        {/* ---------------------------------------------------------- CURVE -- */}
-        <section className="lg:col-span-5">
-          <div className="card flex h-full min-w-0 flex-col">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--exec-hairline)] px-4 py-3">
-              <h2 className="min-w-0 text-[15px] font-semibold text-[var(--exec-ink)]">
-                Euro area yield curve
-              </h2>
-              <span className="exec-label text-[var(--exec-ink-dim)]">
-                {yields.asOf ? `as of ${yields.asOf}` : "resolving"}
-              </span>
-            </div>
-
-            {yields.data === undefined ? (
-              <Skeleton className="m-4 h-48 w-full" />
-            ) : yieldPoints.length === 0 ? (
-              <NoVerifiedData title="Yield curve" domain="bond-curve" />
+        <section className="min-w-0 lg:col-span-5" aria-label="Euro yield curve">
+          <Panel title="Euro yield curve" meta="REFERENCE · OBSERVED" className="min-w-0">
+            {yields.data === null ? (
+              <Skeleton className="h-48 w-full" />
+            ) : !yieldPoints.length ? (
+              <p className="px-4 py-6 text-sm text-muted-foreground">
+                No verified euro area spot yields available.
+              </p>
             ) : (
               <YieldCurve points={yieldPoints} />
             )}
-          </div>
-        </section>
-
-        {/* -------------------------------------------------- PRICE-FEED GAP -- */}
-        <section className="lg:col-span-5">
-          <Panel title="Market price feed" meta="not connected" className="h-full">
-            <NoVerifiedData
-              title="Live quotes, indices or commodity prices"
-              domain="market price"
-              action={
-                <p className="text-[13px] leading-relaxed text-muted-foreground">
-                  Connecting a price source needs a licensed feed. The two boards above are
-                  central-bank fixings, which is a different thing: real, official and daily, but
-                  not a price anyone could trade. Until a licensed feed is connected, no panel here
-                  prints a return or a spread.
-                </p>
-              }
-            />
+            <SourceDates source={yields}>
+              <p>
+                ECB euro area government bond spot yields (%). Lines connect only the observed tenor
+                points; they do not estimate missing maturities.
+              </p>
+              <ul className="space-y-1">
+                {yieldPoints.map((p) => (
+                  <li key={p.tenor}>
+                    {p.label}: observed {p.date}; retrieved{" "}
+                    {retrievalStamp(p.provenance.retrievedAt)}.
+                  </li>
+                ))}
+              </ul>
+            </SourceDates>
           </Panel>
         </section>
-
-        <section className="lg:col-span-7">
-          <MacroTrend className="h-full" />
+        <section className="min-w-0 lg:col-span-12" aria-label="GDP growth">
+          <MarketsGrowth macro={macro} />
         </section>
-
-        <section className="lg:col-span-6">
-          <MacroTable />
+        <section className="min-w-0 lg:col-span-4" aria-label="Market data availability">
+          <Panel title="Market data availability" meta="NO PRICE FEED" className="min-w-0">
+            <dl className="divide-y divide-border px-4 text-sm">
+              {[
+                ["ECB reference FX", fxRows.length ? `${fxRows.length} currencies` : "Unavailable"],
+                [
+                  "Euro spot yields",
+                  yieldPoints.length ? `${yieldPoints.length} tenors` : "Unavailable",
+                ],
+                ["Live equities / indices", "Not connected"],
+                ["Commodity prices", "Not connected"],
+                ["Executable FX quotes", "Not connected"],
+              ].map(([label, value]) => (
+                <div key={label} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-3">
+                  <dt className="min-w-0 text-muted-foreground">{label}</dt>
+                  <dd className="text-right text-xs">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <details className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+              <summary className="cursor-pointer text-foreground">
+                Availability & limitations
+              </summary>
+              <p className="mt-2">
+                Market prices require a connected licensed feed. No estimates, returns or spreads
+                are substituted. Official rates and annual indicators are not live trading prices.
+              </p>
+            </details>
+          </Panel>
         </section>
-
-        <section className="lg:col-span-6">
-          {attentionSeries.length > 1 ? (
-            <TemporalSlider
-              className="h-full"
-              series={{
-                title: "Measured attention",
-                axisLabel: "one step = one hour",
-                caption:
-                  "How much coverage the watched topics are receiving, from the GDELT media index. Attention is not a market: a coverage spike can mean an event, a press conference, or nothing at all.",
-                format: (v) => `${Math.round(v).toLocaleString("en-GB")} mentions`,
-                points: attentionSeries,
-              }}
-            />
-          ) : (
-            <Panel title="Measured attention" meta="GDELT" className="h-full">
-              <Skeleton className="m-3 h-40 w-full" />
-            </Panel>
-          )}
-        </section>
-
-        <section className="lg:col-span-12">
-          <Panel title="Finance-channel pressure" meta="model output, not a market move">
-            {financeEvents.length === 0 ? (
-              <p className="px-3 py-4 text-[12px] text-muted-foreground">
-                No event in the corpus currently clears the finance-channel threshold.
+        <section className="min-w-0 lg:col-span-8" aria-label="Measured news attention">
+          <Panel title="Measured news attention" meta="GDELT · OBSERVED" className="min-w-0">
+            {attention.data === null ? (
+              <Skeleton className="h-40 w-full" />
+            ) : !attentionSeries.length ? (
+              <p className="px-4 py-6 text-sm text-muted-foreground">
+                No verified news-attention series available. Missing coverage is not zero attention.
               </p>
             ) : (
-              <ul className="divide-y divide-rule">
+              <div className="grid min-w-0 grid-cols-1 gap-4 p-4 sm:grid-cols-2">
+                {attentionSeries.map(({ label, points }) => {
+                  const last = points[points.length - 1];
+                  if (!last) return null;
+                  return (
+                    <div key={label} className="min-w-0 border-t border-border pt-3">
+                      <p className="break-words text-sm">{label.replace(/:/g, " · ")}</p>
+                      <p className="mt-2 font-mono text-lg">
+                        {last.value.toLocaleString("en-GB", { maximumFractionDigits: 3 })}
+                        <span className="ml-2 text-xs text-muted-foreground">source value</span>
+                      </p>
+                      <EvidenceLine
+                        values={points.map((p) => p.value)}
+                        label={`${label}: ${points.length} coverage observations`}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Observation {retrievalStamp(last.at)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <SourceDates source={attention}>
+              <p>
+                Coverage volume is not event severity. Topics and source series stay separate and
+                are not summed. Stored buckets do not carry a verified unit, so values are not
+                labelled article counts, mentions or percentages.
+              </p>
+            </SourceDates>
+          </Panel>
+        </section>
+        <section className="min-w-0 lg:col-span-12" aria-label="Finance-channel pressure">
+          <Panel title="Finance-channel pressure" meta="SCENARIO · MODELLED" className="min-w-0">
+            {risk.isPending ? (
+              <Skeleton className="h-32 w-full" />
+            ) : risk.error ? (
+              <div className="space-y-3 p-4">
+                <p className="text-sm text-muted-foreground">
+                  Scenario pressure could not be loaded.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => void risk.refetch()}>
+                  Retry pressure
+                </Button>
+              </div>
+            ) : !financeEvents.length ? (
+              <p className="px-4 py-6 text-sm text-muted-foreground">
+                No corpus event clears the finance-channel threshold.
+              </p>
+            ) : (
+              <ul className="grid min-w-0 grid-cols-1 gap-x-6 px-4 lg:grid-cols-2">
                 {financeEvents.map((e) => (
-                  <li key={e.id}>
-                    <Link
-                      to={`/app/event/${e.id}`}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 transition-colors hover:bg-[var(--exec-surface)]"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-[13px]">{e.title}</span>
-                      <span className="num text-[12px] text-muted-foreground">
-                        {CHANNEL_LABEL.finance} {(e.channelPressure.finance * 100).toFixed(0)}%
-                      </span>
-                      <span className="num w-14 text-right text-[12px] font-semibold">
-                        {e.score30.toFixed(1)}
-                      </span>
+                  <li key={e.id} className="min-w-0 border-t border-border py-4">
+                    <Link to={`/app/event/${e.id}`} className="block min-w-0 hover:text-primary">
+                      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4">
+                        <p className="min-w-0 text-sm font-medium">{e.title}</p>
+                        <span className="shrink-0 font-mono text-sm">
+                          {reportedPercent(e.channelPressure.finance * 100, 0)}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        SCENARIO · finance pressure · risk score {e.score30.toFixed(1)}/100
+                      </p>
+                      <svg viewBox="0 0 320 10" className="mt-3 h-2 w-full" aria-hidden>
+                        <rect width="320" height="10" fill="var(--muted)" />
+                        <rect
+                          width={Math.max(0, Math.min(1, e.channelPressure.finance)) * 320}
+                          height="10"
+                          fill="var(--primary)"
+                        />
+                      </svg>
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
+            <details className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
+              <summary className="cursor-pointer text-foreground">Model methodology</summary>
+              <p className="mt-2">
+                Scenario corpus finance-channel pressure, not observed market returns or a forecast.
+                Pressure is the existing model's 0–1 coefficient displayed as a percentage;
+                threshold &gt;35%, top eight sorted by pressure. Risk score is a separate 0–100
+                model output. Open an event for contributing signals and timing.
+              </p>
+            </details>
           </Panel>
         </section>
       </div>
@@ -265,104 +257,76 @@ export default function Markets() {
   );
 }
 
-/* ------------------------------------------------------------------ parts -- */
-
-/**
- * The three fixed points, drawn as a curve.
- *
- * Three points do not make a curve, and the component does not pretend to: it
- * draws the three observed yields as a connected line, states the observation
- * date, and prints the numeric spread so the slope can be read exactly rather
- * than estimated off a picture.
- */
+function tenorYears(tenor: string) {
+  return Number(tenor.replace("SR_", "").replace("Y", ""));
+}
 function YieldCurve({
   points,
 }: {
   points: { tenor: string; label: string; value: number; date: string }[];
 }) {
-  const years = points.map((p) => Number(p.tenor.replace("SR_", "").replace("Y", "")));
-  const values = points.map((p) => p.value);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  // A flat curve is a real state, not a divide-by-zero. Give it a band so the
-  // three points sit mid-height instead of collapsing onto the frame edge.
-  const span = max - min || 0.5;
-  const W = 100;
-  const H = 60;
-
-  const pts = points.map((p, i) => {
-    const x = (years[i] / Math.max(...years)) * (W - 16) + 8;
-    const y = H - 6 - ((p.value - min) / span) * (H - 14);
-    return { x, y };
-  });
-
+  const first = points[0],
+    last = points[points.length - 1];
+  if (!first || !last) return null;
+  const years = points.map((p) => tenorYears(p.tenor));
+  const min = Math.min(...points.map((p) => p.value), 0),
+    max = Math.max(...points.map((p) => p.value), 0),
+    span = max - min || 0.5;
+  const coords = points.map((p, i) => ({
+    x: 20 + ((years[i] ?? 0) / Math.max(1, ...years)) * 280,
+    y: 110 - ((p.value - min) / span) * 90,
+    point: p,
+  }));
+  const sameDate = points.every((p) => p.date === first.date);
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-3 p-4">
+    <div className="min-w-0 p-4">
+      <p className="text-xs text-muted-foreground">
+        Euro area spot yields (%) ·{" "}
+        {sameDate ? `observed ${first.date}` : "mixed observation dates"}
+      </p>
       <svg
-        viewBox={`0 0 ${W} ${H}`}
-        preserveAspectRatio="none"
-        className="h-24 w-full"
+        viewBox="0 0 320 130"
+        className="my-4 h-40 w-full"
         role="img"
-        aria-label={`Euro area yields: ${points
-          .map((p) => `${p.label} ${p.value.toFixed(2)}%`)
-          .join(", ")}`}
+        aria-label={`Euro area yields: ${points.map((p) => `${p.label} ${reportedPercent(p.value, 2)} observed ${p.date}`).join(", ")}`}
       >
-        <polyline
-          points={pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}
-          fill="none"
-          stroke="var(--exec-cyan)"
-          strokeWidth={1.5}
-          vectorEffect="non-scaling-stroke"
+        <line
+          x1="20"
+          x2="300"
+          y1={110 - ((0 - min) / span) * 90}
+          y2={110 - ((0 - min) / span) * 90}
+          stroke="var(--border)"
         />
-        {pts.map((p, i) => (
-          <circle
-            key={points[i].tenor}
-            cx={p.x}
-            cy={p.y}
-            r={2}
-            fill="var(--exec-cyan)"
-            vectorEffect="non-scaling-stroke"
+        {sameDate ? (
+          <polyline
+            points={coords.map((p) => `${p.x},${p.y}`).join(" ")}
+            fill="none"
+            stroke="var(--primary)"
+            strokeWidth="2"
           />
+        ) : null}
+        {coords.map(({ x, y, point }) => (
+          <circle key={point.tenor} cx={x} cy={y} r="4" fill="var(--foreground)">
+            <title>
+              {point.label}: {reportedPercent(point.value, 2)} · {point.date}
+            </title>
+          </circle>
         ))}
       </svg>
-
       <ul className="grid grid-cols-3 gap-3">
         {points.map((p) => (
-          <li key={p.tenor} className="flex min-w-0 flex-col gap-1">
-            <span className="exec-label min-w-0 truncate text-[var(--exec-ink-dim)]">
-              {p.label.replace("Euro area ", "")}
-            </span>
-            <span className="exec-num text-[1.35rem] leading-none font-bold text-[var(--exec-ink)]">
-              {p.value.toFixed(2)}
-              <span className="exec-label ml-0.5">%</span>
-            </span>
+          <li key={p.tenor} className="min-w-0">
+            <p className="text-xs text-muted-foreground">{p.label.replace("Euro area ", "")}</p>
+            <p className="mt-2 font-mono text-lg font-semibold">{reportedPercent(p.value, 2)}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{p.date}</p>
           </li>
         ))}
       </ul>
-
-      <p className="mt-auto border-t border-[var(--exec-hairline)] pt-3 text-[12px] leading-relaxed text-[var(--exec-ink-dim)]">
-        <span className="text-[var(--exec-ink)]">OBSERVED</span> — three observed points on the euro
-        area spot curve, not an interpolated yield curve. {years[years.length - 1] - years[0]}y−
-        {years[0]}y spread{" "}
-        <span className="exec-num text-[var(--exec-ink)]">
-          {(values[values.length - 1] - values[0]).toFixed(2)}pp
-        </span>
-        .
+      <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
+        {sameDate
+          ? `${tenorYears(last.tenor)}y–${tenorYears(first.tenor)}y spread: ${(last.value - first.value).toFixed(2)} percentage points`
+          : "Spread unavailable: tenor observation dates differ."}
       </p>
     </div>
   );
-}
-
-/** All watched topics summed into one hourly series, oldest first. */
-function aggregateHourly(
-  points: { at: string; attention: number }[],
-): Array<{ at: number; value: number }> {
-  const totals = new Map<number, number>();
-  for (const p of points) {
-    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})\d{2}\d{2}Z?$/.exec(p.at);
-    if (!m) continue;
-    const hour = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]));
-    totals.set(hour, (totals.get(hour) ?? 0) + p.attention);
-  }
-  return [...totals.entries()].sort((a, b) => a[0] - b[0]).map(([at, value]) => ({ at, value }));
 }

@@ -10,12 +10,14 @@ export const Route = createFileRoute("/app/markets")({
       { title: "Markets — GlobalMatrix" },
       {
         name: "description",
-        content: "Market-moving signals linked back to the geopolitical events behind them.",
+        content:
+          "Official ECB exchange rates and euro yields, reported World Bank GDP growth, measured news attention and scenario finance pressure, with source dates and availability.",
       },
       { property: "og:title", content: "Markets — GlobalMatrix" },
       {
         property: "og:description",
-        content: "Market-moving signals linked back to the geopolitical events behind them.",
+        content:
+          "Official ECB exchange rates and euro yields, reported World Bank GDP growth, measured news attention and scenario finance pressure, with source dates and availability.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
