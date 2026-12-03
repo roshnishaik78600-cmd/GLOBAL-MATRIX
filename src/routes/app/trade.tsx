@@ -7,15 +7,17 @@ export const Route = createFileRoute("/app/trade")({
     links: [{ rel: "canonical", href: "https://globalmatrix.dev/app/trade" }],
     meta: [
       { property: "og:url", content: "https://globalmatrix.dev/app/trade" },
-      { title: "Trade Flows — GlobalMatrix" },
+      { title: "Trade Intelligence — GlobalMatrix" },
       {
         name: "description",
-        content: "Global trade flows and how current events are reshaping them.",
+        content:
+          "Compare historical UN Comtrade exports, imports and balances, World Bank trade openness and separately labelled scenario pressure.",
       },
-      { property: "og:title", content: "Trade Flows — GlobalMatrix" },
+      { property: "og:title", content: "Trade Intelligence — GlobalMatrix" },
       {
         property: "og:description",
-        content: "Global trade flows and how current events are reshaping them.",
+        content:
+          "Compare historical UN Comtrade exports, imports and balances, World Bank trade openness and separately labelled scenario pressure.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

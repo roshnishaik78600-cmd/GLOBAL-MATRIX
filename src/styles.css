@@ -1,6 +1,13 @@
 /* DO NOT CHANGE */
 @import "tailwindcss";
 @import "tw-animate-css";
+
+@theme inline {
+  --color-trade-export: var(--trade-export);
+  --color-trade-import: var(--trade-import);
+  --color-trade-deficit: var(--trade-deficit);
+  --color-trade-openness: var(--trade-openness);
+}
 @custom-variant dark (&:is(.dark *));
 
 /* DO NOT CHANGE */
@@ -70,6 +77,10 @@
 /* User-directed obsidian, burgundy and aubergine palette. Legacy executive names
    resolve to this same system so existing intelligence surfaces stay coherent. */
 :root {
+  --trade-export: var(--primary);
+  --trade-import: var(--muted-foreground);
+  --trade-deficit: var(--exec-crimson);
+  --trade-openness: var(--aubergine);
   --radius: 0.5rem;
   --burgundy: oklch(0.3 0.089 350);
   --maroon: oklch(0.38 0.119 352);
@@ -1770,6 +1781,18 @@
 }
 .gm-supply-page .gm-width {
   max-width: none;
+}
+.gm-trade-page .gm-width {
+  max-width: none;
+}
+.gm-trade-page .gm-body {
+  align-items: start;
+}
+.gm-trade-page .gm-research-region {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .gm-supply-page .gm-body > .grid {
   align-items: start;

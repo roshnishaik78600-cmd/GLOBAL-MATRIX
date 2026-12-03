@@ -130,6 +130,8 @@ export function WorldMap({
   className,
   layers = true,
   channel = null,
+  reportedMetric,
+  reportedValue,
 }: {
   nodes: MapNode[];
   flows?: MapFlow[];
@@ -159,6 +161,9 @@ export function WorldMap({
    * coloured, because "no reading" and "no exposure" are not the same claim.
    */
   channel?: Channel | null;
+  /** Reported-value maps use a quantitative scale, not risk or event layers. */
+  reportedMetric?: string;
+  reportedValue?: (nodeId: string) => string;
 }) {
   const [view, setView] = useState<View>(FULL);
   const [hover, setHover] = useState<string | null>(null);
@@ -167,7 +172,7 @@ export function WorldMap({
   // the map's own state.
   const shared = useOptionalFocus();
   const [localLayer, setLocalLayer] = useState<LayerId>("load");
-  const layer = shared ? LAYER_TO_MAP[shared.layer] : localLayer;
+  const layer = reportedMetric ? "load" : shared ? LAYER_TO_MAP[shared.layer] : localLayer;
   const setLayer = (next: LayerId) => {
     if (shared) shared.setLayer(MAP_TO_LAYER[next]);
     else setLocalLayer(next);
@@ -307,11 +312,14 @@ export function WorldMap({
             const value = owner ? loadFor(owner) : null;
             const shaded = showLoad && value !== null;
             const scaled = (value ?? 0) / (channel ? channelMax : maxLoad);
-            const fill = shaded
-              ? `color-mix(in oklch, ${riskColorForScore((value ?? 0) * 100)} ${Math.round(
-                  18 + Math.min(1, scaled) * 62,
-                )}%, transparent)`
-              : "color-mix(in oklch, var(--foreground) 6%, transparent)";
+            const fill =
+              shaded && reportedMetric
+                ? `color-mix(in oklch, var(--trade-export) ${Math.round(18 + Math.min(1, scaled) * 62)}%, var(--trade-import))`
+                : shaded
+                  ? `color-mix(in oklch, ${riskColorForScore((value ?? 0) * 100)} ${Math.round(
+                      18 + Math.min(1, scaled) * 62,
+                    )}%, transparent)`
+                  : "color-mix(in oklch, var(--foreground) 6%, transparent)";
             return (
               <path
                 key={shape.iso || `shape-${shapeIdx}`}
@@ -391,7 +399,9 @@ export function WorldMap({
             const r = (showLoad ? 3.4 + Math.min(1, scaled) * 9 : 2.6) / zoom;
             const colour = unmeasured
               ? "var(--muted-foreground)"
-              : riskColorForScore((value ?? 0) * 100);
+              : reportedMetric
+                ? "var(--trade-export)"
+                : riskColorForScore((value ?? 0) * 100);
             const active = selected === n.nodeId || hover === n.nodeId;
             const dim =
               (selected && !active) ||
@@ -415,6 +425,7 @@ export function WorldMap({
                 onDoubleClick={() => onInspect?.(n.nodeId)}
                 opacity={dim ? 0.3 : 1}
               >
+                {reportedMetric && <title>{n.node.label}: {reportedValue?.(n.nodeId) ?? "Unavailable"}</title>}
                 <circle
                   cx={n.x}
                   cy={n.y}
@@ -450,13 +461,13 @@ export function WorldMap({
                     fill={active ? "var(--foreground)" : "var(--muted-foreground)"}
                     style={{
                       fontSize: Math.min(12, 9.5 * zoom),
-                      letterSpacing: "0.06em",
+                      letterSpacing: reportedMetric ? "0" : "0.06em",
                       paintOrder: "stroke",
                       stroke: "var(--background)",
                       strokeWidth: 2.5,
                     }}
                   >
-                    {n.node.short}
+                    {reportedMetric && active ? n.node.label : n.node.short}
                   </text>
                 ) : null}
               </g>
@@ -538,12 +549,14 @@ export function WorldMap({
           <p className="text-[14px] font-semibold">{hovered.node.label}</p>
           <p className="num mt-0.5 text-[12px] text-[var(--exec-ink-dim)]">
             {hovered.node.region} · {hovered.node.kind} ·{" "}
-            {loadFor(hovered) === null
-              ? `no ${channel ? CHANNEL_LABEL[channel] : "channel"} reading`
-              : `${channel ? `${CHANNEL_LABEL[channel]} load` : "load"} ${(
-                  (loadFor(hovered) ?? 0) * 100
-                ).toFixed(0)}%`}{" "}
-            · {hovered.eventCount} events
+            {reportedMetric
+              ? `${reportedMetric}: ${reportedValue?.(hovered.nodeId) ?? "Unavailable"}`
+              : loadFor(hovered) === null
+                ? `no ${channel ? CHANNEL_LABEL[channel] : "channel"} reading`
+                : `${channel ? `${CHANNEL_LABEL[channel]} load` : "load"} ${(
+                    (loadFor(hovered) ?? 0) * 100
+                  ).toFixed(0)}%`}{" "}
+            {reportedMetric ? "" : `· ${hovered.eventCount} events`}
           </p>
         </div>
       ) : null}
