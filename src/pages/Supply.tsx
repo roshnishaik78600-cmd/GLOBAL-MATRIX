@@ -6,8 +6,10 @@ import { getNode } from "@/lib/intel/nodes";
 import { pct } from "@/lib/format";
 import { WorldMap, MapLegend } from "@/components/viz/WorldMap";
 import { FlowDiagram } from "@/components/viz/Flow";
-import { ChokepointBoard, ChokepointRoster } from "@/components/viz/exec/ChokepointBoard";
-import { loadColour } from "@/components/viz/exec/Topology";
+import { SupplyDependencyFlow } from "@/components/viz/exec/SupplyDependencyFlow";
+import { Button } from "@/components/ui/button";
+import { Meter } from "@/components/intel/primitives";
+import { cn } from "@/lib/utils";
 import { Action, PageFrame, PageLoading, Region, Segmented } from "@/components/viz/exec/design";
 import {
   ExecCard,
@@ -106,6 +108,7 @@ export default function Supply() {
   return (
     <PageFrame
       layout="workspace"
+      className="gm-supply-page"
       eyebrow="Supply chains"
       title="Supply chain chokepoint analyzer"
       lede="Single points of failure, one at a time, and the sectors that depend on each."
@@ -124,79 +127,111 @@ export default function Supply() {
       }
     >
       {view === "chokepoints" ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <Region width={8}>
-            <DominantCard
-              title="Bottleneck flow"
-              meta={
-                active
-                  ? `${getNode(active).label} · structural dependency and derived load`
-                  : "awaiting the chokepoint board"
-              }
-              right={<BasisTag basis="model" />}
-            >
-              <ChokepointBoard rows={rows} selected={active} onSelect={setSelected} />
-            </DominantCard>
-          </Region>
-
-          <Region width={4} className="flex flex-col gap-3">
-            <ExecCard>
-              <SectionTitle meta="ranked by derived load" right={<BasisTag basis="model" />}>
-                All bottlenecks
-              </SectionTitle>
-              <ChokepointRoster
-                rows={rows}
-                selected={active}
-                onSelect={setSelected}
-                onInspect={(id) => toggle({ kind: "node", id })}
+        <div className="space-y-6">
+          <section aria-label="Compare chokepoints">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold">Compare chokepoints</h2>
+              <BasisTag basis="model" />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+              {rows.map((row) => (
+                <Button
+                  key={row.nodeId}
+                  variant="outline"
+                  aria-pressed={active === row.nodeId}
+                  onClick={() => setSelected(row.nodeId)}
+                  className={cn(
+                    "h-auto min-w-0 flex-col items-stretch justify-start gap-3 whitespace-normal rounded-md p-4 text-left",
+                    active === row.nodeId && "border-primary bg-card",
+                  )}
+                >
+                  <span className="text-sm font-semibold">{row.label}</span>
+                  <span className="grid grid-cols-2 gap-3">
+                    <span>
+                      <span className="block text-xs text-muted-foreground">Modelled load</span>
+                      <span className="font-mono text-xl text-primary">{pct(row.load)}</span>
+                    </span>
+                    <span>
+                      <span className="block text-xs text-muted-foreground">Criticality</span>
+                      <span className="font-mono text-xl">{pct(row.criticality)}</span>
+                    </span>
+                  </span>
+                  <span className="text-xs font-normal leading-relaxed text-muted-foreground">
+                    {row.industries.length} affected sectors ·{" "}
+                    {row.industries.map((i) => i.label).join(", ") || "None declared"}
+                  </span>
+                </Button>
+              ))}
+            </div>
+          </section>
+          <section className="min-w-0 border-y border-border" aria-label="Dependency flow">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-4">
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold">Dependency flow</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Declared structure · modelled exposure · not measured freight
+                </p>
+              </div>
+              <BasisTag basis="model" />
+            </div>
+            {rows.find((r) => r.nodeId === active) ? (
+              rows
+                .filter((r) => r.nodeId === active)
+                .map((row) => (
+                  <SupplyDependencyFlow
+                    key={row.nodeId}
+                    row={row}
+                    onIndustry={(id) => {
+                      setIndustryId(id);
+                      setView("sectors");
+                    }}
+                    onInspect={(id) => toggle({ kind: "node", id })}
+                  />
+                ))
+            ) : (
+              <NoDataAvailable
+                title="No chokepoint exposure resolved"
+                reason="No relationships are inferred to fill an empty diagram."
               />
-            </ExecCard>
-
-            <ExecCard className="flex-1">
-              <SectionTitle meta="derived + structural">Sector load</SectionTitle>
-              {directory?.industries.length ? (
-                <ul className="divide-y divide-[var(--exec-hairline)]">
-                  {directory.industries.map((r) => (
-                    <li key={r.id} className="flex items-center gap-2.5 px-3 py-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIndustryId(r.id);
-                          setView("sectors");
-                        }}
-                        className="min-w-0 flex-1 truncate text-left text-[13px] text-[var(--exec-ink)] transition-colors hover:underline"
-                      >
-                        {r.label}
-                      </button>
-                      <span className="h-1.5 w-16 shrink-0 bg-[var(--exec-hairline)]">
-                        <span
-                          className="block h-full"
-                          style={{ width: pct(r.load), background: loadColour(r.load) }}
-                        />
+            )}
+          </section>
+          <section aria-label="Sector exposure rankings">
+            <div className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+              <h2 className="text-base font-semibold">Sector exposure rankings</h2>
+              <BasisTag basis="model" />
+            </div>
+            <p className="mb-4 text-xs text-muted-foreground">
+              Whole-sector load across the scenario corpus · substitution lead in months
+            </p>
+            <ul className="grid grid-cols-1 gap-x-8 lg:grid-cols-2">
+              {directory.industries.map((r, i) => (
+                <li key={r.id} className="border-t border-border py-3">
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setIndustryId(r.id);
+                      setView("sectors");
+                    }}
+                    className="grid h-auto w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4 gap-y-2 whitespace-normal px-0 text-left"
+                  >
+                    <span className="min-w-0 text-sm font-medium">
+                      <span className="mr-2 font-mono text-xs text-muted-foreground">
+                        {String(i + 1).padStart(2, "0")}
                       </span>
-                      <span
-                        className="exec-num w-9 shrink-0 text-right text-[12px]"
-                        style={{ color: loadColour(r.load) }}
-                      >
-                        {pct(r.load)}
-                      </span>
-                      <span
-                        className="exec-num w-12 shrink-0 text-right text-[12px] text-[var(--exec-ink-dim)]"
-                        title="Substitution lead time — the sector's real constraint"
-                      >
-                        {r.substitutionMonths}mo
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <NoDataAvailable
-                  title="No sector exposure resolved"
-                  reason="Sector exposure is derived by walking the corpus to each sector's producers and consumers. Nothing has resolved yet."
-                />
-              )}
-            </ExecCard>
-          </Region>
+                      {r.label}
+                    </span>
+                    <span className="w-12 text-right font-mono text-sm text-primary">
+                      {pct(r.load)}
+                    </span>
+                    <span className="w-14 text-right font-mono text-xs text-muted-foreground">
+                      {r.substitutionMonths} mo
+                    </span>
+                    <Meter value={r.load} tone="signal" className="col-span-3 w-full" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">

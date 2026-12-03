@@ -1768,6 +1768,12 @@
 .gm-layout-directory .gm-width {
   max-width: none;
 }
+.gm-supply-page .gm-width {
+  max-width: none;
+}
+.gm-supply-page .gm-body > .grid {
+  align-items: start;
+}
 .gm-countries-page .gm-country-region {
   grid-template-columns: minmax(160px, 200px) minmax(0, 1fr);
   gap: 24px;

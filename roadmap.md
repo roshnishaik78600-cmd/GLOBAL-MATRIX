@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Reorganize Supply Chains with compact chokepoint comparisons, declared dependency links, separate shared-event economy coupling and readable sector bars; all five selections and sector navigation verified at 1440/951/390px, no browser errors or horizontal overflow; 56 tests passed, calculations unchanged.
 - [x] Repair shared Countries/Industries directory width; all sections span available width at 1920/1440/951/390px, all 19 countries and 10 industries render, collapse/filter controls work, no horizontal overflow or browser errors; 56 tests passed, data unchanged.
 - [x] Repair Countries width and readable regional rosters; filters, collapse/expand, country selection, search and profiles verified at 1920/1440/1024/390px; 56 tests passed, data unchanged.
 - [x] Polishing pass: truthful demo counters, source register retry, global source-status isolation, domain metadata, manifest/structured data, Methodology mobile overflow and safe demo billing verified
