@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useConvex, useQuery } from "@/lib/backend/shim";
+import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/backend/api";
 import type { FxPoint, YieldPoint } from "@/lib/ecb";
 import { STALE_AFTER_MS, formatAsOf, type Provenance } from "@/lib/sources";
@@ -512,4 +513,72 @@ export function macroSeries(
     }
   }
   return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Freshness check on app entry                                        */
+/* ------------------------------------------------------------------ */
+
+const ENTRY_SOURCES = ["ecb", "gdelt", "worldbank", "comtrade"] as const;
+let entryChecked = false;
+
+/**
+ * Once per browser session: read each source's status and ask the server to
+ * refresh only those whose interval has expired. Shares the per-source
+ * in-flight flag and the `attempted` set with the panels, so a panel mounting
+ * at the same time cannot start a duplicate run. Never fires per render.
+ */
+export function useEntryFreshnessCheck() {
+  const convex = useConvex();
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (entryChecked) return;
+    entryChecked = true;
+    void (async () => {
+      const { sourcesDue } = await import("@/lib/source-freshness");
+      const rows = await Promise.all(
+        ENTRY_SOURCES.map(async (sourceId) => {
+          try {
+            const s = await convex.query(api.observations.sourceStatus, { sourceId });
+            return s
+              ? {
+                  sourceId,
+                  lastVerifiedAt: s.lastVerifiedAt ?? 0,
+                  lastAttemptAt: s.lastAttemptAt ?? 0,
+                }
+              : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      const due = sourcesDue(
+        rows.filter((r): r is NonNullable<typeof r> => r !== null),
+        Date.now(),
+      );
+      const actions: Record<string, () => Promise<unknown>> = {
+        worldbank: () => convex.action(api.sources.refreshMacro, { force: false }),
+        comtrade: () => convex.action(api.sources.refreshTrade, { force: false }),
+        gdelt: () => convex.action(api.sources.refreshAttention, { force: false }),
+        ecb: () => convex.action(api.sources.refreshEcb, { force: false }),
+      };
+      await Promise.all(
+        due.map(async (sourceId) => {
+          if (inFlight.has(sourceId) || attempted.has(sourceId)) return;
+          attempted.add(sourceId);
+          announceRefresh(sourceId, true);
+          try {
+            await actions[sourceId]?.();
+          } catch {
+            // Recorded server-side; previous valid readings stay in place.
+          } finally {
+            announceRefresh(sourceId, false);
+            void queryClient.invalidateQueries({
+              predicate: (q) => String(q.queryKey[0] ?? "").startsWith("observations."),
+            });
+          }
+        }),
+      );
+    })();
+  }, [convex, queryClient]);
 }

@@ -17,11 +17,13 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { FocusProvider } from "@/lib/focus";
 import { useRealtimeSync } from "@/hooks/use-realtime-sync";
+import { useEntryFreshnessCheck } from "@/hooks/use-verified-data";
 import { ReferenceFooter } from "@/components/landing/ReferenceStory";
 import { Button } from "@/components/ui/button";
 
 function RealtimeSync() {
   useRealtimeSync();
+  useEntryFreshnessCheck();
   return null;
 }
 
