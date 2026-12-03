@@ -7,17 +7,17 @@ export const Route = createFileRoute("/app/")({
     links: [{ rel: "canonical", href: "https://globalmatrix.dev/app" }],
     meta: [
       { property: "og:url", content: "https://globalmatrix.dev/app" },
-      { title: "Overview — GlobalMatrix Console" },
+      { title: "Intelligence Overview — GlobalMatrix" },
       {
         name: "description",
         content:
-          "A real-time overview of global events, exposure shifts and emerging risks across countries and industries.",
+          "Business supply-chain exposure, verified source context and clearly labelled scenario risks.",
       },
-      { property: "og:title", content: "Overview — GlobalMatrix Console" },
+      { property: "og:title", content: "Intelligence Overview — GlobalMatrix" },
       {
         property: "og:description",
         content:
-          "A real-time overview of global events, exposure shifts and emerging risks across countries and industries.",
+          "Business supply-chain exposure, verified source context and clearly labelled scenario risks.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

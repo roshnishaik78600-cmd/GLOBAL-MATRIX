@@ -7,13 +7,13 @@ export const Route = createFileRoute("/app/scenarios")({
     links: [{ rel: "canonical", href: "https://globalmatrix.dev/app/scenarios" }],
     meta: [
       { property: "og:url", content: "https://globalmatrix.dev/app/scenarios" },
-      { title: "Scenarios — GlobalMatrix" },
+      { title: "Scenario & Impact Analysis — GlobalMatrix" },
       {
         name: "description",
         content:
           "Explore what-if scenarios for geopolitical and supply-chain shocks, never presented as predictions.",
       },
-      { property: "og:title", content: "Scenarios — GlobalMatrix" },
+      { property: "og:title", content: "Scenario & Impact Analysis — GlobalMatrix" },
       {
         property: "og:description",
         content:

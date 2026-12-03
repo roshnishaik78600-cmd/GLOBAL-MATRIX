@@ -104,12 +104,12 @@ export default function Overview() {
   return (
     <PageFrame
       layout="workspace"
-      eyebrow="Command centre"
-      title="See the world. Understand the impact."
-      lede="Global signals, connected exposure, and the evidence behind every relationship."
+      eyebrow="Intelligence Overview"
+      title="Intelligence Overview"
+      lede="Business dependencies, source evidence and scenario impact — kept distinct."
       actions={
         <>
-          <Action to="/app/risk">Risk explorer</Action>
+          <Action to="/app/assess">Business exposure profile</Action>
           <Action to="/app/scenarios">Scenario lab</Action>
         </>
       }

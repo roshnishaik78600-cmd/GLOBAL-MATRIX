@@ -60,9 +60,9 @@ export default function Scenarios() {
   return (
     <PageFrame
       layout="laboratory"
-      eyebrow="Scenarios"
-      title="Scenario lab"
-      lede="Hypothetical perturbations of the corpus, with the range they imply and the observed baseline beside them."
+      eyebrow="Scenario & Impact Analysis"
+      title="Scenario & Impact Analysis"
+      lede="Hypothetical changes to the scenario corpus, compared with its modelled baseline — not predictions."
     >
       {/* Builder */}
       <div className="border-b border-rule bg-card">

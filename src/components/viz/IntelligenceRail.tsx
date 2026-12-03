@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { PanelLeftClose, PanelLeftOpen, ArrowUpRight, Network } from "lucide-react";
-import { NAV_GROUPS } from "@/components/viz/navigation";
-import { NavLink, Link } from "@/lib/router-shim";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { PRIMARY_NAV, isPrimaryActive } from "@/components/viz/navigation";
+import { Link, useLocation } from "@/lib/router-shim";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function IntelligenceRail() {
-  const [collapsed, setCollapsed] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
+  const { pathname } = useLocation();
   return (
     <aside
       className={cn(
         "gm-intelligence-rail hidden shrink-0 flex-col border-r border-border bg-sidebar md:flex",
-        collapsed ? "w-16" : "w-52",
+        collapsed ? "w-16" : "w-60",
       )}
       aria-label="Product navigation"
     >
@@ -27,47 +28,30 @@ export function IntelligenceRail() {
           {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
         </Button>
       </div>
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-4">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.id} className="mb-5">
-            {!collapsed && (
-              <p className="mb-2 px-3 text-xs font-medium text-muted-foreground">{group.label}</p>
-            )}
-            {group.items.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.end}
-                title={item.unavailable ? `${item.label}: ${item.unavailable}` : item.label}
-                className={({ isActive }) =>
-                  cn(
-                    "gm-rail-link relative mb-0.5 flex h-9 items-center gap-3 rounded-md px-3 text-xs transition-colors",
-                    isActive
-                      ? "bg-sidebar-accent text-foreground"
-                      : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
-                    item.unavailable && "opacity-60",
-                  )
-                }
-              >
-                <item.icon className="size-4 shrink-0" />
-                {!collapsed && <span className="truncate">{item.label}</span>}
-              </NavLink>
-            ))}
-          </div>
-        ))}
+      <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2 py-4" aria-label="Primary">
+        {PRIMARY_NAV.map((item) => {
+          const active = isPrimaryActive(item, pathname);
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              activeOptions={{ exact: true }}
+              title={item.label}
+              aria-label={item.label}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "gm-rail-link relative flex min-h-12 items-center gap-3 rounded-md px-3 py-3 text-xs transition-colors",
+                active
+                  ? "bg-sidebar-accent text-foreground"
+                  : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+              )}
+            >
+              <item.icon className="size-4 shrink-0" />
+              {!collapsed && <span className="min-w-0 leading-relaxed">{item.label}</span>}
+            </Link>
+          );
+        })}
       </nav>
-      {!collapsed && (
-        <div className="border-t border-border p-4">
-          <Network className="mb-3 size-5 text-primary" />
-          <p className="text-sm font-medium">Follow the connections.</p>
-          <Link
-            to="/pricing"
-            className="mt-2 flex items-center justify-between text-xs text-muted-foreground"
-          >
-            Plans & allowances <ArrowUpRight className="size-4" />
-          </Link>
-        </div>
-      )}
     </aside>
   );
 }

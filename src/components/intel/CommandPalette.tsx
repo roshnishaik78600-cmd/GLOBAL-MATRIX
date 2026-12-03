@@ -14,6 +14,7 @@ import { api } from "@/lib/backend/api";
 import { SOURCES } from "@/lib/sources";
 import { STAGE_LABEL } from "@/lib/intel/types";
 import { pct } from "@/lib/format";
+import { NAV_GROUPS } from "@/components/viz/navigation";
 
 type Entry = {
   kind: "event" | "country" | "industry" | "company" | "infrastructure" | "source" | "screen";
@@ -35,81 +36,16 @@ const GROUPS = [
   { kind: "screen", label: "Screens", tag: "GO" },
 ] as const;
 
-/**
- * Companies are a group, not an omission. No issuer-level data is connected,
- * so the group's single entry states that with its reason and links to the page
- * that explains it — the same rule the navigation follows. The keywords live in
- * the hint so searching "company", "firm", "supplier" or "issuer" surfaces the
- * honest answer instead of a dead empty result.
- */
-const COMPANIES: Entry[] = [
-  {
-    kind: "company",
-    id: "companies",
-    label: "Companies",
-    hint: "no company, firm, supplier or issuer data connected in this build",
-    meta: "unavailable",
-    to: "/app/companies",
-  },
-];
-
-/**
- * Domains a reader will reasonably search for that this build does not measure.
- *
- * They are listed rather than missing, so searching "commodity" returns an
- * honest answer with a link to the page that explains why — instead of a dead
- * search result that reads like the data does not exist.
- */
-const SCREENS: Entry[] = [
-  {
-    kind: "screen",
-    id: "chain",
-    label: "Impact graph",
-    hint: "follow one event through every layer it touches",
+const SCREENS: Entry[] = NAV_GROUPS.flatMap((group) =>
+  [group.primary, ...group.items].map((item) => ({
+    kind: "screen" as const,
+    id: item.to,
+    label: item.label,
+    hint: group.label,
     meta: "",
-    to: "/app/chain",
-  },
-  {
-    kind: "screen",
-    id: "sources",
-    label: "Data sources",
-    hint: "what is connected, what is fresh, what it cannot prove",
-    meta: "",
-    to: "/app/data",
-  },
-  {
-    kind: "screen",
-    id: "trade",
-    label: "Trade",
-    hint: "reported merchandise values, UN Comtrade",
-    meta: "",
-    to: "/app/trade",
-  },
-  {
-    kind: "screen",
-    id: "markets",
-    label: "Markets",
-    hint: "reported growth and coverage — no price feed connected",
-    meta: "",
-    to: "/app/markets",
-  },
-  {
-    kind: "screen",
-    id: "commodities",
-    label: "Commodities",
-    hint: "not measured in this build",
-    meta: "empty",
-    to: "/app/trade",
-  },
-  {
-    kind: "screen",
-    id: "policy",
-    label: "Policy registry",
-    hint: "not measured in this build",
-    meta: "empty",
-    to: "/app/policy",
-  },
-];
+    to: item.to,
+  })),
+);
 
 /**
  * Global jump-to. A researcher working an event, a country and a sector at the
@@ -125,9 +61,9 @@ export function CommandPalette({
   const navigate = useNavigate();
 
   // Search is a shared header tool: a slow or failed directory must not crash the page.
-  const feed = useQueryState(api.intel.detectionFeed, {}).data;
-  const countries = useQueryState(api.intel.countryDirectory).data;
-  const industries = useQueryState(api.intel.industryDirectory).data;
+  const feed = useQueryState(api.intel.detectionFeed, open ? {} : "skip").data;
+  const countries = useQueryState(api.intel.countryDirectory, open ? {} : "skip").data;
+  const industries = useQueryState(api.intel.industryDirectory, open ? {} : "skip").data;
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -208,7 +144,6 @@ export function CommandPalette({
         to: "/app/data",
       });
     }
-    out.push(...COMPANIES);
     out.push(...SCREENS);
     return out;
   }, [feed, countries, industries]);

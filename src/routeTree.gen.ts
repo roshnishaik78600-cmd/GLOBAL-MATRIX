@@ -27,6 +27,7 @@ import { Route as AppAnaloguesRouteImport } from './routes/app/analogues'
 import { Route as AppAnalystRouteImport } from './routes/app/analyst'
 import { Route as AppAssessRouteImport } from './routes/app/assess'
 import { Route as AppBillingRouteImport } from './routes/app/billing'
+import { Route as AppBusinessRouteImport } from './routes/app/business'
 import { Route as AppChainRouteImport } from './routes/app/chain'
 import { Route as AppCompaniesRouteImport } from './routes/app/companies'
 import { Route as AppCountriesRouteImport } from './routes/app/countries'
@@ -138,6 +139,11 @@ const AppAssessRoute = AppAssessRouteImport.update({
 const AppBillingRoute = AppBillingRouteImport.update({
   id: '/billing',
   path: '/billing',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBusinessRoute = AppBusinessRouteImport.update({
+  id: '/business',
+  path: '/business',
   getParentRoute: () => AppRoute,
 } as any)
 const AppChainRoute = AppChainRouteImport.update({
@@ -270,6 +276,7 @@ export interface FileRoutesByFullPath {
   '/app/analyst': typeof AppAnalystRoute
   '/app/assess': typeof AppAssessRoute
   '/app/billing': typeof AppBillingRoute
+  '/app/business': typeof AppBusinessRoute
   '/app/chain': typeof AppChainRoute
   '/app/companies': typeof AppCompaniesRoute
   '/app/countries': typeof AppCountriesRoute
@@ -311,6 +318,7 @@ export interface FileRoutesByTo {
   '/app/analyst': typeof AppAnalystRoute
   '/app/assess': typeof AppAssessRoute
   '/app/billing': typeof AppBillingRoute
+  '/app/business': typeof AppBusinessRoute
   '/app/chain': typeof AppChainRoute
   '/app/companies': typeof AppCompaniesRoute
   '/app/countries': typeof AppCountriesRoute
@@ -354,6 +362,7 @@ export interface FileRoutesById {
   '/app/analyst': typeof AppAnalystRoute
   '/app/assess': typeof AppAssessRoute
   '/app/billing': typeof AppBillingRoute
+  '/app/business': typeof AppBusinessRoute
   '/app/chain': typeof AppChainRoute
   '/app/companies': typeof AppCompaniesRoute
   '/app/countries': typeof AppCountriesRoute
@@ -398,6 +407,7 @@ export interface FileRouteTypes {
     | '/app/analyst'
     | '/app/assess'
     | '/app/billing'
+    | '/app/business'
     | '/app/chain'
     | '/app/companies'
     | '/app/countries'
@@ -439,6 +449,7 @@ export interface FileRouteTypes {
     | '/app/analyst'
     | '/app/assess'
     | '/app/billing'
+    | '/app/business'
     | '/app/chain'
     | '/app/companies'
     | '/app/countries'
@@ -481,6 +492,7 @@ export interface FileRouteTypes {
     | '/app/analyst'
     | '/app/assess'
     | '/app/billing'
+    | '/app/business'
     | '/app/chain'
     | '/app/companies'
     | '/app/countries'
@@ -652,6 +664,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBillingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/app/business': {
+      id: '/app/business'
+      path: '/business'
+      fullPath: '/app/business'
+      preLoaderRoute: typeof AppBusinessRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/app/chain': {
       id: '/app/chain'
       path: '/chain'
@@ -814,6 +833,7 @@ interface AppRouteChildren {
   AppAnalystRoute: typeof AppAnalystRoute
   AppAssessRoute: typeof AppAssessRoute
   AppBillingRoute: typeof AppBillingRoute
+  AppBusinessRoute: typeof AppBusinessRoute
   AppChainRoute: typeof AppChainRoute
   AppCompaniesRoute: typeof AppCompaniesRoute
   AppCountriesRoute: typeof AppCountriesRoute
@@ -842,6 +862,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAnalystRoute: AppAnalystRoute,
   AppAssessRoute: AppAssessRoute,
   AppBillingRoute: AppBillingRoute,
+  AppBusinessRoute: AppBusinessRoute,
   AppChainRoute: AppChainRoute,
   AppCompaniesRoute: AppCompaniesRoute,
   AppCountriesRoute: AppCountriesRoute,

@@ -1,6 +1,6 @@
 import { useState, type ReactNode, useEffect } from "react";
-import { Link, NavLink, useNavigate } from "@/lib/router-shim";
-import { Bookmark, Search, User, X, LogOut } from "lucide-react";
+import { Link, useLocation, useNavigate } from "@/lib/router-shim";
+import { Bookmark, Search, Menu, X, LogOut } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,12 +18,8 @@ import { ExplorePanel } from "@/components/viz/NavRail";
 import { FocusDrawer } from "@/components/viz/FocusPanel";
 import { useFocus } from "@/lib/focus";
 import { getNode } from "@/lib/intel/nodes";
-import {
-  MOBILE_NAV,
-  PRIMARY_NAV,
-  PRIMARY_NAV_XL_FROM,
-  type NavItem,
-} from "@/components/viz/navigation";
+import { MOBILE_NAV, isPrimaryActive } from "@/components/viz/navigation";
+import { SectionNavigation } from "@/components/viz/SectionNavigation";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { IntelligenceRail } from "@/components/viz/IntelligenceRail";
@@ -107,19 +103,6 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="truncate text-[16px] font-semibold text-foreground">GlobalMatrix</span>
           </Link>
 
-          {/* Centre — the primary destinations. Hidden below `lg`, where the
-              bottom bar and the Explore button take over. Labels only, and the
-              last two wait for `xl`: seven icon-plus-label links overflow a
-              1024px bar and would collide with the account cluster. */}
-          <nav
-            className="hidden min-w-0 flex-1 items-center justify-center gap-1 2xl:flex"
-            aria-label="Primary"
-          >
-            {PRIMARY_NAV.map((item, i) => (
-              <TopLink key={item.to} item={item} wideOnly={i >= PRIMARY_NAV_XL_FROM} />
-            ))}
-          </nav>
-
           {/* Right — search, alerts, profile. Each is an icon button with a
               tooltip and an accessible name, because the icons are only
               meaningful once you already know the product. */}
@@ -167,11 +150,11 @@ export function Shell({ children }: { children: ReactNode }) {
             <Button
               variant="outline"
               onClick={() => setExploreOpen(true)}
-              title="Explore every destination"
+              title="Open workspace navigation"
               className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[var(--exec-hairline)] px-2.5 text-[13px] text-[var(--exec-ink)] transition-colors hover:border-[var(--exec-hairline-strong)] sm:px-3"
             >
-              <User className="size-4 lg:hidden" aria-hidden />
-              Explore
+              <Menu className="size-4" aria-hidden />
+              Workspace
             </Button>
           </div>
         </div>
@@ -217,18 +200,19 @@ export function Shell({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain pb-20 focus:outline-none md:pb-0"
         >
+          <SectionNavigation />
           {children}
         </div>
       </div>
 
       {/* Mobile: the same five, as a bar. */}
-      <MobileBar onOpenSearch={() => setSearchOpen(true)} />
+      <MobileBar />
 
       <ExplorePanel open={exploreOpen} onClose={() => setExploreOpen(false)} />
       <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
       {/* Countries get the ten-module board; every other entity keeps the
           six-question drawer. One drawer per kind, not two competing ones. */}
-      {focus?.kind === "node" ? <CountryDrawer nodeId={focus.id} /> : <FocusDrawer />}
+      {focus ? focus.kind === "node" ? <CountryDrawer nodeId={focus.id} /> : <FocusDrawer /> : null}
     </div>
   );
 }
@@ -305,49 +289,6 @@ function AccountMenu({
   );
 }
 
-/**
- * A top-bar link. Label only — the icon would cost ~24px per item, which is
- * what makes seven destinations fit a 1024px bar without wrapping. Active state
- * is a text colour plus an underline, not a fill.
- */
-function TopLink({
-  item,
-  wideOnly,
-}: {
-  item: NavItem;
-  /** Deferred to `xl` so the five core destinations own the `lg` bar. */
-  wideOnly?: boolean;
-}) {
-  return (
-    <NavLink
-      to={item.to}
-      end={item.end}
-      className={({ isActive }) =>
-        cn(
-          "relative flex min-w-0 shrink-0 items-center rounded-lg px-3 py-2 text-[14px] whitespace-nowrap transition-colors",
-          wideOnly && "hidden xl:flex",
-          isActive
-            ? "text-[var(--exec-ink)]"
-            : "text-[var(--exec-ink-dim)] hover:text-[var(--exec-ink)]",
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          <span className="whitespace-nowrap">{item.label}</span>
-          <span
-            aria-hidden
-            className={cn(
-              "absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-[var(--exec-cyan)] transition-opacity",
-              isActive ? "opacity-100" : "opacity-0",
-            )}
-          />
-        </>
-      )}
-    </NavLink>
-  );
-}
-
 /** Icon button with a tooltip and an accessible name, on a bordered well. */
 function IconButton({
   label,
@@ -373,106 +314,35 @@ function IconButton({
   );
 }
 
-/**
- * The mobile bar.
- *
- * Fixed to the bottom, five items, and the viewport above it is padded to match,
- * so it never covers a card, a table row or a form control. Search and Profile
- * are actions rather than destinations here, so they are buttons; the other
- * three are routes.
- */
-function MobileBar({ onOpenSearch }: { onOpenSearch: () => void }) {
-  const { isAuthenticated } = useAuthAction();
-  const signIn = () =>
-    window.location.assign(`/login?returnTo=${encodeURIComponent(window.location.pathname)}`);
-
+/** The same five destinations as the desktop spine, with accessible full names. */
+function MobileBar() {
+  const { pathname } = useLocation();
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex h-16 shrink-0 items-stretch border-t border-[var(--exec-hairline)] bg-[var(--exec-base)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid h-16 grid-cols-5 border-t border-border bg-background md:hidden"
       aria-label="Primary"
     >
       {MOBILE_NAV.map((item) => {
+        const active = isPrimaryActive(item, pathname);
         const Icon = item.icon;
-        // Search and Profile are actions on mobile, not routes: a fifth tab that
-        // navigated nowhere would be a worse answer than one that opens the
-        // thing it is named after.
-        if (item.icon === Search) {
-          return (
-            <MobileButton key="search" label="Search" onClick={onOpenSearch}>
-              <Icon className="size-5" />
-            </MobileButton>
-          );
-        }
-        if (item.icon === User) {
-          // Signed out: Profile is the door to sign-in. Signed in: the only
-          // personal surface that exists today is the watchlist, so that is
-          // where the tab leads — no link to a page that is not there.
-          return isAuthenticated ? (
-            <MobileLink key="profile" to="/app/watchlist" label="Watchlist">
-              <Bookmark className="size-5" />
-            </MobileLink>
-          ) : (
-            <MobileButton key="profile" label="Profile" onClick={signIn}>
-              <Icon className="size-5" />
-            </MobileButton>
-          );
-        }
         return (
-          <MobileLink key={item.to} to={item.to} label={item.label} end={item.end}>
-            <Icon className="size-5" />
-          </MobileLink>
+          <Link
+            key={item.to}
+            to={item.to}
+            activeOptions={{ exact: true }}
+            aria-label={item.label}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex min-w-0 flex-col items-center justify-center gap-1 px-1 text-[10px] transition-colors",
+              active ? "text-primary" : "text-muted-foreground",
+            )}
+          >
+            <Icon className="size-5 shrink-0" />
+            <span className="max-w-full truncate">{item.shortLabel}</span>
+          </Link>
         );
       })}
     </nav>
-  );
-}
-
-function MobileLink({
-  to,
-  label,
-  end,
-  children,
-}: {
-  to: string;
-  label: string;
-  end?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <NavLink
-      to={to}
-      end={end}
-      className={({ isActive }) =>
-        cn(
-          "flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] transition-colors",
-          isActive ? "text-[var(--exec-cyan)]" : "text-[var(--exec-ink-dim)]",
-        )
-      }
-    >
-      {children}
-      <span>{label}</span>
-    </NavLink>
-  );
-}
-
-function MobileButton({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px] text-[var(--exec-ink-dim)] transition-colors"
-    >
-      {children}
-      <span>{label}</span>
-    </button>
   );
 }
 

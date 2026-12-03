@@ -16,15 +16,20 @@ export function NavDirectory({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {NAV_GROUPS.map((group) => (
-        <section key={group.id} className="card p-4">
-          <h3 className="exec-label mb-3">{group.label}</h3>
-          <ul className="flex flex-col gap-1">
-            {group.items.map((item) => (
-              <li key={item.to}>
-                <NavRow item={item} onNavigate={onNavigate} />
-              </li>
-            ))}
-          </ul>
+        <section key={group.id} className="min-w-0 border-t border-border py-4">
+          <NavRow item={group.primary} onNavigate={onNavigate} />
+          <details className="mt-2">
+            <summary className="cursor-pointer px-3 py-2 text-xs text-muted-foreground">
+              Related views
+            </summary>
+            <ul className="flex flex-col gap-1">
+              {group.items.map((item) => (
+                <li key={item.to}>
+                  <NavRow item={item} onNavigate={onNavigate} />
+                </li>
+              ))}
+            </ul>
+          </details>
         </section>
       ))}
     </div>
@@ -96,7 +101,7 @@ export function ExplorePanel({ open, onClose }: { open: boolean; onClose: () => 
       className="fixed inset-0 z-50"
       role="dialog"
       aria-modal="true"
-      aria-label="Explore GlobalMatrix"
+      aria-label="GlobalMatrix workspace"
     >
       <button
         type="button"
@@ -111,10 +116,7 @@ export function ExplorePanel({ open, onClose }: { open: boolean; onClose: () => 
         <div className="gm-width">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="t-card">Explore GlobalMatrix</h2>
-              <p className="t-meta mt-1 text-[var(--exec-ink-dim)]">
-                Every destination, grouped by the question it answers.
-              </p>
+              <h2 className="t-card">GlobalMatrix workspace</h2>
             </div>
             <button
               type="button"

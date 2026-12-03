@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { BusinessSourceContext } from "@/components/viz/BusinessSourceContext";
 
 export const Route = createFileRoute("/app/assess")({
   staticData: { sitemap: false },
@@ -36,13 +37,13 @@ export const Route = createFileRoute("/app/assess")({
     meta: [
       { property: "og:url", content: "https://globalmatrix.dev/app/assess" },
       { name: "robots", content: "noindex" },
-      { title: "Business Exposure Assessment — GlobalMatrix" },
+      { title: "Exposure Intelligence — GlobalMatrix" },
       {
         name: "description",
         content:
           "Declare your industry and sourcing countries to see which tracked disruptions reach your business.",
       },
-      { property: "og:title", content: "Business Exposure Assessment — GlobalMatrix" },
+      { property: "og:title", content: "Exposure Intelligence — GlobalMatrix" },
       {
         property: "og:description",
         content:
@@ -143,14 +144,31 @@ function Assess() {
 
   return (
     <div className="gm-account-page mx-auto max-w-6xl px-6 py-10">
-      <h1 className="text-4xl font-semibold text-foreground">Business exposure assessment</h1>
+      <h1 className="text-4xl font-semibold text-foreground">Exposure Intelligence</h1>
       <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-        Tell us what you depend on. We only show links the model actually tracks — nothing is
-        inferred about your company that you haven't declared.
+        Your business dependencies, reported source context and scenario impact.
       </p>
+      <nav
+        aria-label="Business exposure workflow"
+        className="mt-5 grid min-w-0 grid-cols-2 gap-3 border-y border-border py-4 text-xs sm:grid-cols-4"
+      >
+        <a href="#business-dependencies" className="text-primary">
+          01 · Dependencies
+        </a>
+        <a href="#business-exposure" className="text-primary">
+          02 · Scenario exposure
+        </a>
+        <Link to="/app/chain" className="text-primary">
+          03 · Investigate pathways
+        </Link>
+        <Link to="/app/scenarios" className="text-primary">
+          04 · Assess consequences
+        </Link>
+      </nav>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.1fr]">
-        <div className="space-y-6 border-t border-border pt-6">
+        <div id="business-dependencies" className="min-w-0 space-y-6 border-t border-border pt-6">
+          <h2 className="text-lg font-semibold">Business exposure profile</h2>
           <div className="space-y-1.5">
             <Label>Company name (optional)</Label>
             <Input
@@ -240,7 +258,8 @@ function Assess() {
           </p>
         </div>
 
-        <div>
+        <div id="business-exposure" className="min-w-0">
+          <h2 className="mb-4 text-lg font-semibold">Scenario exposure · modelled</h2>
           {!matches ? (
             <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
               Choose an industry or country to see your exposure.
@@ -259,7 +278,7 @@ function Assess() {
                 const shown = open ? groups : groups.slice(0, 4);
                 return (
                   <div key={key} className="rounded-lg border border-border bg-card p-5">
-                    <div className="flex items-baseline justify-between">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
                       <p className="font-semibold text-foreground">
                         {m.label}{" "}
                         <span className="ml-1 text-xs font-normal text-muted-foreground">
@@ -295,15 +314,15 @@ function Assess() {
                     )}
                     <ul className="mt-2 space-y-1.5">
                       {shown.map((g) => (
-                        <li key={g.eventId} className="flex justify-between gap-3 text-sm">
+                        <li key={g.eventId} className="grid min-w-0 grid-cols-1 gap-1 text-sm">
                           <Link
                             to="/app/report/$eventId"
                             params={{ eventId: g.eventId }}
-                            className="truncate text-foreground hover:text-primary"
+                            className="min-w-0 text-foreground hover:text-primary"
                           >
                             {g.title}
                           </Link>
-                          <span className="shrink-0 text-right text-xs text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             {g.channels
                               .map((ch) => {
                                 const t = g.terms.filter((x) => x.channel === ch);
@@ -326,6 +345,25 @@ function Assess() {
                         {open ? "Show preview only" : `View all ${groups.length} events`}
                       </button>
                     )}
+                    <div className="mt-4 border-t border-border pt-3 text-xs">
+                      {m.kind === "industry" ? (
+                        <Link
+                          to="/app/industry/$industryId"
+                          params={{ industryId: m.refId }}
+                          className="text-primary hover:underline"
+                        >
+                          Investigate sector dependencies →
+                        </Link>
+                      ) : (
+                        <Link
+                          to="/app/country/$nodeId"
+                          params={{ nodeId: m.refId }}
+                          className="text-primary hover:underline"
+                        >
+                          Investigate economy exposure →
+                        </Link>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -333,6 +371,9 @@ function Assess() {
           )}
         </div>
       </div>
+      {form.home_node || form.sourcing_nodes.length ? (
+        <BusinessSourceContext nodes={[form.home_node, ...form.sourcing_nodes].filter(Boolean)} />
+      ) : null}
       <ExposureDetail match={detail} onClose={() => setDetail(null)} />
     </div>
   );

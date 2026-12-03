@@ -12,7 +12,7 @@
 - Keep all UI colors in semantic global tokens; legacy cyan token names map to the current action accent so existing visualizations stay consistent.
 - Reserve AI brief quotas through the service-only atomic database function before generation; map an unlimited allowance to its zero sentinel while keeping per-user interval locking, so concurrent requests cannot bypass allowances or abuse protection.
 - Keep the homepage map interactive and reuse the shared WorldMap rather than introducing a second geography renderer.
-- Use the shared navigation inventory for the compact, expandable desktop spine and mobile directory; retain one shell scroll viewport to prevent navigation obscuring content.
+- Use one navigation inventory for five primary destinations on the expandable desktop spine and mobile bar; map existing analytical/detail routes to contextual section views and keep unavailable placeholder routes out of discovery without deleting them. Retain one shell scroll viewport so navigation does not obscure content.
 
 - Reference storytelling lives in ReferenceStory; IntelligenceExperience owns the scroll-linked visual hero and selectable capability core because marketing interactions must stay separate from analytical data logic. The original nine-stage analysis and WorldMap remain available to preserve analytical workflows.
 
@@ -28,3 +28,4 @@
 - Bound legacy initial query reads to three seconds and expose terminal failures to retry boundaries; never substitute demonstration data for failed source reads.
 - Use query-state reads for shared source-health indicators and source-register panels, so a connector failure does not replace unrelated application content with a global error screen.
 - Markets composes explicit full-width analytical regions; validate GDP growth against the World Bank series ID and percentage units without fraction scaling, keep topic attention separate, and distinguish per-reading retrieval from source-wide successful refresh so the display cannot misrepresent evidence.
+- The exposure assessment remains the business workflow and source of profile calculations; BusinessSourceContext matches existing reported observations only to declared economies, while My Business links to the existing profile and billing rather than duplicating their state or business logic.

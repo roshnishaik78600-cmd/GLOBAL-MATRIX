@@ -7,17 +7,17 @@ export const Route = createFileRoute("/app/events")({
     links: [{ rel: "canonical", href: "https://globalmatrix.dev/app/events" }],
     meta: [
       { property: "og:url", content: "https://globalmatrix.dev/app/events" },
-      { title: "Event Detection — GlobalMatrix" },
+      { title: "Risk Monitoring — GlobalMatrix" },
       {
         name: "description",
         content:
-          "Newly detected geopolitical and supply-chain events, ranked by verification and potential impact.",
+          "Monitor scenario supply-chain risks and your watchlist with modelled pressure and contributing evidence, distinct from verified news.",
       },
-      { property: "og:title", content: "Event Detection — GlobalMatrix" },
+      { property: "og:title", content: "Risk Monitoring — GlobalMatrix" },
       {
         property: "og:description",
         content:
-          "Newly detected geopolitical and supply-chain events, ranked by verification and potential impact.",
+          "Monitor scenario supply-chain risks and your watchlist with modelled pressure and contributing evidence, distinct from verified news.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

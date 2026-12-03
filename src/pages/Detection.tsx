@@ -97,9 +97,9 @@ export default function Detection() {
   if (!data) {
     return (
       <PageLoading
-        eyebrow="Events"
-        title="Global event observatory"
-        lede="Every event in the corpus with the pressure, evidence and interval behind its score."
+        eyebrow="Risk Monitoring"
+        title="Risk Monitoring"
+        lede="Scenario events and watchlist monitoring — modelled pressure, not verified news."
       />
     );
   }
@@ -107,9 +107,9 @@ export default function Detection() {
   return (
     <PageFrame
       layout="workspace"
-      eyebrow="Events"
-      title="Global event observatory"
-      lede="Every event in the corpus with the pressure, evidence and interval behind its score."
+      eyebrow="Risk Monitoring"
+      title="Risk Monitoring"
+      lede="Scenario events and watchlist monitoring — modelled pressure, not verified news."
       actions={
         <>
           <Action to="/app/chain">Impact graph</Action>
