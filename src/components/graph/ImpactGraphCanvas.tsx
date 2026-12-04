@@ -61,7 +61,9 @@ export function ImpactGraphCanvas({
     const out = new Map<string, CanvasNode & { x: number; y: number }>();
     cols.forEach((list, ci) => {
       const offset = (height - list.length * ROW) / 2;
-      list.forEach((n, i) => out.set(n.id, { ...n, x: 90 + ci * COL, y: offset + i * ROW + ROW / 2 }));
+      list.forEach((n, i) =>
+        out.set(n.id, { ...n, x: 90 + ci * COL, y: offset + i * ROW + ROW / 2 }),
+      );
     });
     return { map: out, width: Math.max(1, cols.length - 1) * COL + 300, height };
   }, [nodes]);
@@ -188,7 +190,8 @@ export function ImpactGraphCanvas({
               const connected =
                 selNode &&
                 edges.some(
-                  (e) => (e.from === selNode && e.to === n.id) || (e.to === selNode && e.from === n.id),
+                  (e) =>
+                    (e.from === selNode && e.to === n.id) || (e.to === selNode && e.from === n.id),
                 );
               const dim = (selNode && !active && !connected) || !lit(n.id);
               const lines = wrapLabel(n.label);

@@ -355,7 +355,11 @@ function EdgeInspector({
         <Row k="Direction" v={edge.direction} />
         <Row
           k="Lag (days)"
-          v={edge.lagDays[0] === edge.lagDays[1] ? edge.lagDays[0] : `${edge.lagDays[0]}–${edge.lagDays[1]}`}
+          v={
+            edge.lagDays[0] === edge.lagDays[1]
+              ? edge.lagDays[0]
+              : `${edge.lagDays[0]}–${edge.lagDays[1]}`
+          }
         />
         <Row k="Pathway confidence (model)" v={pct(edge.confidence)} />
       </div>

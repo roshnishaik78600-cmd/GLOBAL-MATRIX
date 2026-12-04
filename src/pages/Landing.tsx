@@ -237,7 +237,10 @@ export default function Landing() {
         <div className="gm-demo-banner">
           <span className="gm-term-dot" aria-hidden />
           <div className="min-w-0">
-            <p id="demo-env-heading" className="font-mono text-[12px] tracking-[0.14em] text-primary">
+            <p
+              id="demo-env-heading"
+              className="font-mono text-[12px] tracking-[0.14em] text-primary"
+            >
               DEMONSTRATION ENVIRONMENT · NOT LIVE INTELLIGENCE
             </p>
             <p className="mt-1 text-[13px] text-muted-foreground">
@@ -532,7 +535,9 @@ function DataAndEvidence() {
     <section>
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-[12px] tracking-[0.14em] text-primary">VERIFIED OBSERVATIONS</p>
+          <p className="font-mono text-[12px] tracking-[0.14em] text-primary">
+            VERIFIED OBSERVATIONS
+          </p>
           <h2 className="t-section mt-1 text-[var(--exec-ink)]">Live source readings</h2>
           <p className="mt-1 text-[13px] text-muted-foreground">
             Stored readings from public publishers, with their real retrieval time. Stale or failing

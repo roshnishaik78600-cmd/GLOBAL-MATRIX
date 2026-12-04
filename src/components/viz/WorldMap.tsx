@@ -425,7 +425,11 @@ export function WorldMap({
                 onDoubleClick={() => onInspect?.(n.nodeId)}
                 opacity={dim ? 0.3 : 1}
               >
-                {reportedMetric && <title>{n.node.label}: {reportedValue?.(n.nodeId) ?? "Unavailable"}</title>}
+                {reportedMetric && (
+                  <title>
+                    {n.node.label}: {reportedValue?.(n.nodeId) ?? "Unavailable"}
+                  </title>
+                )}
                 <circle
                   cx={n.x}
                   cy={n.y}

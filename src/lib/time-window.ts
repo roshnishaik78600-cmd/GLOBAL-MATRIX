@@ -12,7 +12,11 @@ export const WINDOW_MS: Record<TimeWindowId, number> = {
  * True when `timestamp` (ISO, UTC) falls in (now − window, now]. Missing,
  * invalid or future-dated timestamps are excluded.
  */
-export function isInWindow(timestamp: string | null | undefined, window: TimeWindowId, now: number): boolean {
+export function isInWindow(
+  timestamp: string | null | undefined,
+  window: TimeWindowId,
+  now: number,
+): boolean {
   if (!timestamp) return false;
   const ms = Date.parse(timestamp);
   if (Number.isNaN(ms)) return false;
