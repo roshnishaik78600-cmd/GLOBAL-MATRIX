@@ -1,13 +1,19 @@
 name: CI
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
       - run: bunx eslint .
       - run: bunx vitest run
       - run: bun run build
+      - name: Dependency audit (fails on critical advisories)
+        run: bun audit --audit-level=critical
