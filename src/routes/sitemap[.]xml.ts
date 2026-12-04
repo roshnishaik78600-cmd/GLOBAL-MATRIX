@@ -9,6 +9,7 @@ import {
 } from "@/lib/sitemap";
 import { COUNTRIES } from "@/lib/intel/countries";
 import { INDUSTRIES } from "@/lib/intel/industries";
+import { RESEARCH } from "@/lib/research";
 
 const BASE_URL = "https://globalmatrix.dev";
 
@@ -43,6 +44,20 @@ export const Route = createFileRoute("/sitemap.xml")({
               hash: "",
             });
             const path = sitemapPathForLocation(router, loc, industryRoute);
+            if (path) entries.push({ path });
+          }
+        }
+
+        const researchRoute = "/research/$slug";
+        if (isSitemapRouteIncluded(router.routesById[researchRoute])) {
+          for (const r of RESEARCH) {
+            const loc = router.buildLocation({
+              to: researchRoute,
+              params: { slug: r.slug },
+              search: () => ({}),
+              hash: "",
+            });
+            const path = sitemapPathForLocation(router, loc, researchRoute);
             if (path) entries.push({ path });
           }
         }

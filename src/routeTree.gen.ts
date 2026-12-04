@@ -44,6 +44,8 @@ import { Route as AppSupplyRouteImport } from './routes/app/supply'
 import { Route as AppTradeRouteImport } from './routes/app/trade'
 import { Route as AppWatchlistRouteImport } from './routes/app/watchlist'
 import { Route as AppWorldRouteImport } from './routes/app/world'
+import { Route as ResearchIndexRouteImport } from './routes/research/index'
+import { Route as ResearchSlugRouteImport } from './routes/research/$slug'
 import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as AppCheckoutProductRouteImport } from './routes/app/checkout/$product'
 import { Route as AppCountryNodeIdRouteImport } from './routes/app/country/$nodeId'
@@ -227,6 +229,16 @@ const AppWorldRoute = AppWorldRouteImport.update({
   path: '/world',
   getParentRoute: () => AppRoute,
 } as any)
+const ResearchIndexRoute = ResearchIndexRouteImport.update({
+  id: '/research/',
+  path: '/research/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResearchSlugRoute = ResearchSlugRouteImport.update({
+  id: '/research/$slug',
+  path: '/research/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
   id: '/api/public/health',
   path: '/api/public/health',
@@ -299,7 +311,9 @@ export interface FileRoutesByFullPath {
   '/app/trade': typeof AppTradeRoute
   '/app/watchlist': typeof AppWatchlistRoute
   '/app/world': typeof AppWorldRoute
+  '/research/$slug': typeof ResearchSlugRoute
   '/app/': typeof AppIndexRoute
+  '/research/': typeof ResearchIndexRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/app/checkout/$product': typeof AppCheckoutProductRoute
   '/app/country/$nodeId': typeof AppCountryNodeIdRoute
@@ -342,7 +356,9 @@ export interface FileRoutesByTo {
   '/app/trade': typeof AppTradeRoute
   '/app/watchlist': typeof AppWatchlistRoute
   '/app/world': typeof AppWorldRoute
+  '/research/$slug': typeof ResearchSlugRoute
   '/app': typeof AppIndexRoute
+  '/research': typeof ResearchIndexRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/app/checkout/$product': typeof AppCheckoutProductRoute
   '/app/country/$nodeId': typeof AppCountryNodeIdRoute
@@ -387,7 +403,9 @@ export interface FileRoutesById {
   '/app/trade': typeof AppTradeRoute
   '/app/watchlist': typeof AppWatchlistRoute
   '/app/world': typeof AppWorldRoute
+  '/research/$slug': typeof ResearchSlugRoute
   '/app/': typeof AppIndexRoute
+  '/research/': typeof ResearchIndexRoute
   '/api/public/health': typeof ApiPublicHealthRoute
   '/app/checkout/$product': typeof AppCheckoutProductRoute
   '/app/country/$nodeId': typeof AppCountryNodeIdRoute
@@ -433,7 +451,9 @@ export interface FileRouteTypes {
     | '/app/trade'
     | '/app/watchlist'
     | '/app/world'
+    | '/research/$slug'
     | '/app/'
+    | '/research/'
     | '/api/public/health'
     | '/app/checkout/$product'
     | '/app/country/$nodeId'
@@ -476,7 +496,9 @@ export interface FileRouteTypes {
     | '/app/trade'
     | '/app/watchlist'
     | '/app/world'
+    | '/research/$slug'
     | '/app'
+    | '/research'
     | '/api/public/health'
     | '/app/checkout/$product'
     | '/app/country/$nodeId'
@@ -520,7 +542,9 @@ export interface FileRouteTypes {
     | '/app/trade'
     | '/app/watchlist'
     | '/app/world'
+    | '/research/$slug'
     | '/app/'
+    | '/research/'
     | '/api/public/health'
     | '/app/checkout/$product'
     | '/app/country/$nodeId'
@@ -544,6 +568,8 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  ResearchSlugRoute: typeof ResearchSlugRoute
+  ResearchIndexRoute: typeof ResearchIndexRoute
   ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicJobsRefreshSourcesRoute: typeof ApiPublicJobsRefreshSourcesRoute
 }
@@ -795,6 +821,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWorldRouteImport
       parentRoute: typeof AppRoute
     }
+    '/research/': {
+      id: '/research/'
+      path: '/research'
+      fullPath: '/research/'
+      preLoaderRoute: typeof ResearchIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/research/$slug': {
+      id: '/research/$slug'
+      path: '/research/$slug'
+      fullPath: '/research/$slug'
+      preLoaderRoute: typeof ResearchSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/health': {
       id: '/api/public/health'
       path: '/api/public/health'
@@ -923,6 +963,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  ResearchSlugRoute: ResearchSlugRoute,
+  ResearchIndexRoute: ResearchIndexRoute,
   ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicJobsRefreshSourcesRoute: ApiPublicJobsRefreshSourcesRoute,
 }

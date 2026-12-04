@@ -363,6 +363,7 @@ export function ReferenceFooter() {
             title: "Resources",
             items: [
               { to: "/methodology", label: "Methodology" },
+              { to: "/research", label: "Research" },
               { to: "/app/data", label: "Data sources & timing" },
               { to: "/app/report/sample", label: "Example report" },
             ],
