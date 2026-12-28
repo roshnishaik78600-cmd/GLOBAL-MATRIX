@@ -1,4 +1,6 @@
 # Roadmap
+
+- [x] Cinematic creative direction: original optimized Earth still, scroll-linked depth, distinct interactive atlas/event sections; 1280/951/390px and reduced-motion checks passed, 90 tests passed, production build passed. Existing routes and source logic preserved. See docs/CREATIVE-DIRECTION.md.
 - [x] Premium niche homepage: inspected all eight Lambda source/screenshot references; reused map, scenario propagation, evidence register and pricing. Verified 1280/951/390px, all four dependency selections, map selection/profile, seven-stage walkthrough, 22 unique visible destinations and both pricing dialogs; 90 tests passed, production build passed. No backend or analytical scoring changes. See docs/PREMIUM-HOMEPAGE.md.
 - [x] Strengthen automatic source freshness coordination, validation and atomic retained-cache writes; 88 tests passed, real World Bank five-dataset save/read-back verified, real ECB failure preserved cache and rejected duplicate claim; desktop/phone status checked. Other providers have retained caches but no new successful refresh verified; new official feeds and scenario-score integration not added. See docs/AUTOMATIC-DATA-FRESHNESS.md.
 - [x] Build My Business profile management on existing account-owned storage; verified save/read-back, edits/removal, duplicate prevention, owner isolation and signed-out privacy at 1440/951/390px; 72 tests passed, no browser errors. No new scoring or external verification; temporary test data removed.
@@ -40,6 +42,7 @@
 - [ ] Admin payment transaction/renewal verification — blocked: authenticator verification required; MFA gate checked, post-code approval not exercised
 
 ## Organic growth brief
+
 - [x] Sitemap (45 pages incl. countries & industries), robots Sitemap line, canonical + og:url, per-country/industry titles
 - [x] Copy link button on country, industry, event pages
 - [x] Demonstration event pages and private pages kept out of search (noindex)

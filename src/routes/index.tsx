@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import Landing from "@/pages/Landing";
+import earth from "@/assets/earth-cinematic.webp.asset.json";
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
@@ -55,6 +56,8 @@ export const Route = createFileRoute("/")({
           "Connect global developments to your business dependencies. Explore attributed economic observations and clearly labelled scenario analysis.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: `https://globalmatrix.dev${earth.url}` },
+      { name: "twitter:image", content: `https://globalmatrix.dev${earth.url}` },
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),

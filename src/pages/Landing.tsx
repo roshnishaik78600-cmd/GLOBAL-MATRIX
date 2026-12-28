@@ -13,6 +13,7 @@ import { relativeAge } from "@/lib/freshness";
 import { SOURCES } from "@/lib/sources";
 import { ChainExplorer } from "@/components/viz/ChainExplorer";
 import { DependencyStory, BusinessUseCases } from "@/components/landing/PremiumBusinessStory";
+import { CinematicOpening } from "@/components/landing/CinematicOpening";
 
 /** Marketing composition only: analytical queries and calculations stay in the shared workspace. */
 export default function Landing() {
@@ -31,85 +32,83 @@ export default function Landing() {
       </div>
       <ReferenceNav />
       <main>
-        <header className="gm-premium-hero gm-premium-width" id="start">
-          <div className="gm-premium-kicker">
-            <span>GEOPOLITICAL & SUPPLY-CHAIN INTELLIGENCE</span>
-            <span>GLOBALMATRIX / 01</span>
-          </div>
-          <h1>
-            Global change.
-            <br />
-            <span>Business consequence.</span>
-          </h1>
-          <div className="gm-premium-hero-bottom">
-            <p>
-              Understand where geopolitical developments meet your suppliers, sourcing countries and
-              critical trade routes.
-            </p>
-            <div className="gm-premium-actions">
-              <Button asChild size="lg">
-                <Link to="/app/my-business">
-                  Define your business <ArrowUpRight />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="lg">
-                <a href="#world-map">
-                  Explore the intelligence <ArrowRight />
-                </a>
-              </Button>
-            </div>
-          </div>
-        </header>
+        <CinematicOpening />
         <section
           id="world-map"
-          className="gm-premium-atlas gm-premium-width"
+          className="gm-premium-atlas gm-premium-width gm-cinematic-atlas"
           aria-labelledby="atlas-title"
         >
-          <div className="gm-premium-panel-head">
-            <h2 id="atlas-title">The geography of exposure</h2>
-            <span>SCENARIO MODEL · NOT LIVE NEWS</span>
-          </div>
-          {data ? (
-            <WorldMap
-              nodes={data.mapNodes}
-              flows={data.flows}
-              events={(data.mapEvents ?? []).filter((e) => e.nodeId !== "")}
-              selected={selected}
-              onSelect={setSelected}
-              onInspect={(id) => navigate(`/app/country/${id}`)}
-              className="gm-premium-map"
-            />
-          ) : overview.error ? (
-            <div role="alert" className="gm-premium-empty">
-              <p>The exposure map is unavailable. No substitute data is shown.</p>
-              <Button variant="outline" onClick={() => void overview.refetch()}>
-                Retry map
-              </Button>
-            </div>
-          ) : (
-            <Skeleton className="gm-premium-map w-full" />
-          )}
-          <div className="gm-premium-map-foot" aria-live="polite">
+          <div className="gm-atlas-editorial">
+            <p className="gm-premium-kicker">01 / THE WORLD AS A SYSTEM</p>
+            <h2 id="atlas-title">
+              Distance is not
+              <br />
+              disconnection.
+            </h2>
             <p>
-              {picked ? picked.label : "Select an economy to investigate its modelled exposure."}
-              <small>Lines indicate modelled shared-exposure couplings, not shipping routes.</small>
+              Explore economies and their shared exposure. Select a location. Follow the
+              relationships. Inspect what the model actually says.
             </p>
-            {selected ? (
-              <Button asChild variant="outline">
-                <Link to={`/app/country/${selected}`}>
-                  Open selected profile <ArrowUpRight />
-                </Link>
-              </Button>
+            <div className="gm-atlas-key">
+              <span>SCENARIO MODEL · NOT LIVE NEWS</span>
+              <p>
+                Connections represent modelled shared-event exposure—not measured maritime or trade
+                routes.
+              </p>
+            </div>
+            <Link to="/app/trade">
+              Examine reported trade observations <ArrowUpRight size={15} />
+            </Link>
+          </div>
+          <div className="gm-atlas-workspace">
+            <div className="gm-premium-panel-head">
+              <span>INTERACTIVE EXPOSURE ATLAS</span>
+              <span>SELECT AN ECONOMY ↓</span>
+            </div>
+            {data ? (
+              <WorldMap
+                nodes={data.mapNodes}
+                flows={data.flows}
+                events={(data.mapEvents ?? []).filter((e) => e.nodeId !== "")}
+                selected={selected}
+                onSelect={setSelected}
+                onInspect={(id) => navigate(`/app/country/${id}`)}
+                className="gm-premium-map"
+              />
+            ) : overview.error ? (
+              <div role="alert" className="gm-premium-empty">
+                <p>The exposure map is unavailable. No substitute data is shown.</p>
+                <Button variant="outline" onClick={() => void overview.refetch()}>
+                  Retry map
+                </Button>
+              </div>
             ) : (
-              <Link to="/app/world">
-                Open world intelligence <ArrowUpRight size={15} />
-              </Link>
+              <Skeleton className="gm-premium-map w-full" />
             )}
+            <div className="gm-premium-map-foot" aria-live="polite">
+              <p>
+                {picked ? picked.label : "Select an economy to investigate its modelled exposure."}
+                <small>
+                  Lines indicate modelled shared-exposure couplings, not shipping routes.
+                </small>
+              </p>
+              {selected ? (
+                <Button asChild variant="outline">
+                  <Link to={`/app/country/${selected}`}>
+                    Open selected profile <ArrowUpRight />
+                  </Link>
+                </Button>
+              ) : (
+                <Link to="/app/world">
+                  Open world intelligence <ArrowUpRight size={15} />
+                </Link>
+              )}
+            </div>
           </div>
         </section>
         <section
           id="trace-event"
-          className="gm-premium-band gm-premium-width"
+          className="gm-premium-band gm-premium-width gm-cinematic-event"
           aria-labelledby="propagation-title"
         >
           <div className="gm-premium-section-heading">
@@ -125,6 +124,10 @@ export default function Landing() {
             </p>
           </div>
           <div className="gm-premium-propagation">
+            <div className="gm-event-chapter">
+              <span>EVENT → ECONOMIES → INDUSTRIES</span>
+              <span>EXISTING DEMONSTRATION CORPUS</span>
+            </div>
             <EventPreview />
             <details>
               <summary>Investigate the seven-stage walkthrough</summary>

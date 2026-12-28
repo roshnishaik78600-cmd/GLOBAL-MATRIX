@@ -489,8 +489,7 @@ export function WorldMap({
                 <g
                   key={e.id}
                   opacity={selected && selected !== e.nodeId ? 0.25 : 1}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => onSelect?.(e.nodeId)}
+                  pointerEvents="none"
                 >
                   <circle
                     cx={host.x}
