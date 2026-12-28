@@ -486,7 +486,12 @@ export function WorldMap({
               if (!host) return null;
               const r = ((layer === "events" ? 7 : 5) + (e.score / 100) * 8) / zoom;
               return (
-                <g key={e.id} opacity={selected && selected !== e.nodeId ? 0.25 : 1}>
+                <g
+                  key={e.id}
+                  opacity={selected && selected !== e.nodeId ? 0.25 : 1}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => onSelect?.(e.nodeId)}
+                >
                   <circle
                     cx={host.x}
                     cy={host.y}

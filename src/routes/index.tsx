@@ -39,20 +39,20 @@ export const Route = createFileRoute("/")({
     links: [{ rel: "canonical", href: "https://globalmatrix.dev" }],
     meta: [
       { property: "og:url", content: "https://globalmatrix.dev" },
-      { title: "GlobalMatrix — Business Exposure Intelligence" },
+      { title: "GlobalMatrix — Geopolitical & Supply-Chain Intelligence" },
       {
         name: "description",
         content:
-          "See what changed, trace the impact. GlobalMatrix connects geopolitical events to the countries, flows, infrastructure, industries and businesses they affect.",
+          "Understand geopolitical and supply-chain exposure in your business context. Explore modelled event pathways, attributed economic observations and your declared dependencies.",
       },
       {
         property: "og:title",
-        content: "GlobalMatrix — Business Exposure Intelligence",
+        content: "GlobalMatrix — Geopolitical & Supply-Chain Intelligence",
       },
       {
         property: "og:description",
         content:
-          "Global geopolitical and supply-chain exposure intelligence, built on evidence-backed events and exposure data.",
+          "Connect global developments to your business dependencies. Explore attributed economic observations and clearly labelled scenario analysis.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

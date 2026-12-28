@@ -43,17 +43,17 @@ export function ReferenceNav() {
             <img src="/logo-mark.svg" alt="" aria-hidden className="size-7 shrink-0" />
             <span>GlobalMatrix</span>
           </Link>
-          <div className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
+          <div className="gm-premium-desktop-nav hidden items-center gap-7 text-sm text-muted-foreground lg:flex">
             <Link to="/app">Intelligence</Link>
-            <a href="#ecosystem">Capabilities</a>
-            <a href="#trace-event">Impact chain</a>
-            <Link to="/app/data">Sources</Link>
+            <a href="#dependencies">Your business</a>
+            <Link to="/research">Research</Link>
+            <Link to="/methodology">Methodology</Link>
             <Link to="/pricing">Pricing</Link>
           </div>
           <div className="flex items-center gap-2">
             <Button asChild className="hidden lg:inline-flex">
-              <Link to="/signup">
-                Start exploring <ArrowUpRight />
+              <Link to="/app/my-business">
+                Build your profile <ArrowUpRight />
               </Link>
             </Button>
             <Button asChild variant="ghost" className="hidden sm:inline-flex">
@@ -64,8 +64,10 @@ export function ReferenceNav() {
             <Button
               size="icon"
               variant="ghost"
-              className="md:hidden"
+              className="lg:hidden"
               aria-label={open ? "Close menu" : "Open menu"}
+              aria-expanded={open}
+              aria-controls="public-mobile-menu"
               onClick={() => setOpen(!open)}
             >
               {open ? <X /> : <Menu />}
@@ -73,11 +75,15 @@ export function ReferenceNav() {
           </div>
         </div>
         {open && (
-          <div className="grid gap-1 border-t border-border px-5 py-3 md:hidden">
+          <div
+            id="public-mobile-menu"
+            className="grid gap-1 border-t border-border px-5 py-3 lg:hidden"
+          >
             {[
               { to: "/app", label: "Intelligence" },
-              { to: "/app/events", label: "Events" },
-              { to: "/app/data", label: "Sources" },
+              { to: "/app/my-business", label: "My Business" },
+              { to: "/research", label: "Research" },
+              { to: "/methodology", label: "Methodology" },
               { to: "/pricing", label: "Pricing" },
               { to: "/login", label: "Sign in" },
             ].map((item) => (
@@ -338,7 +344,7 @@ export function FiveStageStory({ embedded = false }: { embedded?: boolean }) {
 
 export function ReferenceFooter() {
   return (
-    <footer className="border-t border-border">
+    <footer className="gm-public-footer border-t border-border">
       <div className="gm-width grid gap-8 px-6 py-12 sm:grid-cols-2 lg:grid-cols-5">
         <div>
           <Link to="/" className="text-lg font-semibold">
