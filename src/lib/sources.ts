@@ -80,7 +80,7 @@ export const SOURCES = {
     publisher: "European Central Bank",
     url: "https://data.ecb.europa.eu",
     covers:
-      "Daily euro foreign-exchange reference rates and the euro area government bond yield curve, fixed by the ECB at 14:15 CET on every TARGET business day.",
+      "Daily euro foreign-exchange reference rates and the euro area government bond yield curve, usually published around 16:00 CET/CEST on TARGET business days.",
     limits:
       "Euro-denominated and reference-only: these are not executable quotes, and the curve covers the euro area rather than US or Asian rates. The Bank suspended its Russian rouble reference rate in March 2022, so no rouble reading is tracked here.",
     dataType: "Daily FX reference rates (9 pairs) and euro area spot yields",

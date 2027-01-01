@@ -84,7 +84,7 @@ export const POLL: Record<string, SourcePoll> = {
     backoffBaseMs: 10 * MINUTE,
     maxBackoffMs: 3 * HOUR,
     maxRunMs: 8 * MINUTE,
-    cadence: "every 30 minutes — continuously updated, rate-limited",
+    cadence: "eligible every 20 minutes; scheduled every 30 minutes — rate-limited",
   },
   ecb: {
     minIntervalMs: 3 * HOUR,
@@ -92,8 +92,15 @@ export const POLL: Record<string, SourcePoll> = {
     backoffBaseMs: 30 * MINUTE,
     maxBackoffMs: 12 * HOUR,
     maxRunMs: 5 * MINUTE,
-    cadence: "hourly scheduled checks; 3-hour cooldown — fixed once per business day",
+    cadence: "business-day publication checks after 16:00 CET/CEST; 3-hour cooldown",
   },
 };
 
 export const pollPolicyFor = (sourceId: string): SourcePoll | undefined => POLL[sourceId];
+
+export function sourceBackoff(policy: SourcePoll, consecutiveFailures: number): number {
+  return Math.min(
+    policy.backoffBaseMs * 2 ** Math.max(0, consecutiveFailures - 1),
+    policy.maxBackoffMs,
+  );
+}

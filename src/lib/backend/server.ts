@@ -5,11 +5,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { validateOutcome } from "@/lib/ingestion-validation";
-import { sourcesDue } from "@/lib/source-freshness";
+import { ecbPublicationCheck, sourceDateMs } from "@/lib/source-time";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { allAssessments } from "@/lib/intel/engine";
 import { SCENARIOS, CORPUS_VERSION } from "@/lib/intel/scenarios";
-import { POLL } from "@/lib/sources-poll";
+import { POLL, sourceBackoff } from "@/lib/sources-poll";
 import { SOURCES, STALE_AFTER_MS, type DataStatus } from "@/lib/sources";
 import { ECB_FX, ECB_TENORS, readSdmx, type ConnectorOutcome } from "@/lib/ecb";
 
@@ -343,6 +343,7 @@ export type RefreshResult = {
   failed: number;
   skipped?: "in_flight" | "cooling_down";
   retryInMs?: number;
+  nextAttemptAt?: number;
 };
 
 const skip = (reason: "in_flight" | "cooling_down", retryInMs: number): RefreshResult => ({
@@ -350,6 +351,7 @@ const skip = (reason: "in_flight" | "cooling_down", retryInMs: number): RefreshR
   failed: 0,
   skipped: reason,
   retryInMs,
+  nextAttemptAt: Date.now() + retryInMs,
 });
 
 type ClaimResult =
@@ -363,6 +365,21 @@ async function claimRefresh(
   const policy = POLL[sourceId];
   if (!policy) return { proceed: false, reason: "cooling_down", retryInMs: 0 };
 
+  if (sourceId === "ecb" && !force) {
+    const { data: lock, error: lockError } = await supabaseAdmin
+      .from("source_locks")
+      .select("started_at,consecutive_failures")
+      .eq("source_id", sourceId)
+      .maybeSingle();
+    if (lockError) throw new Error("Source publication eligibility could not be checked.");
+    const now = Date.now();
+    const publication = ecbPublicationCheck(
+      now,
+      lock?.started_at ? Date.parse(lock.started_at) : 0,
+    );
+    if (lock && !lock.consecutive_failures && !publication.due)
+      return { proceed: false, reason: "cooling_down", retryInMs: publication.nextAt - now };
+  }
   const { data, error } = await supabaseAdmin.rpc("claim_source_refresh", {
     p_source_id: sourceId,
     p_force: force,
@@ -397,6 +414,7 @@ async function storeObservations(
 ): Promise<RefreshResult> {
   const now = Date.now();
   const policy = POLL[sourceId];
+  let nextAttemptAt: number | undefined;
   let stored = 0;
   let failures = 0;
 
@@ -432,12 +450,13 @@ async function storeObservations(
         );
       else if (replaced) stored += 1;
     }
-    const { data: prior } = await supabaseAdmin
+    const { data: prior, error: priorError } = await supabaseAdmin
       .from("source_runs")
       .select("*")
       .eq("source_id", item.sourceId)
       .eq("key", item.key)
       .maybeSingle();
+    if (priorError) throw new Error("Prior refresh status could not be checked.");
     const newer = !prior || item.retrievedAt >= Date.parse(prior.retrieved_at);
     if (newer) {
       const run = {
@@ -463,19 +482,18 @@ async function storeObservations(
     }
   }
 
-  const { data: lock } = await supabaseAdmin
+  const { data: lock, error: lockError } = await supabaseAdmin
     .from("source_locks")
     .select("*")
     .eq("source_id", sourceId)
     .maybeSingle();
+  if (lockError) throw new Error("Refresh governor status could not be read.");
   if (lock && policy) {
     const failed = failures > 0 || stored === 0;
     const consecutiveFailures = failed ? lock.consecutive_failures + 1 : 0;
-    const backoff = Math.min(
-      policy.backoffBaseMs * 2 ** Math.max(0, consecutiveFailures - 1),
-      policy.maxBackoffMs,
-    );
-    await supabaseAdmin
+    const backoff = sourceBackoff(policy, consecutiveFailures);
+    nextAttemptAt = now + (failed ? backoff : policy.minIntervalMs);
+    const finished = await supabaseAdmin
       .from("source_locks")
       .update({
         finished_at: new Date(now).toISOString(),
@@ -484,9 +502,10 @@ async function storeObservations(
         failures: lock.failures + (failed ? 1 : 0),
       })
       .eq("id", lock.id);
+    if (finished.error) throw new Error("Refresh governor completion could not be saved.");
   }
 
-  return { refreshed: stored, failed: failures };
+  return { refreshed: stored, failed: failures, nextAttemptAt };
 }
 
 /* ---- transport ---- */
@@ -586,7 +605,7 @@ const WB_SERIES = [
 
 async function pullWorldBank(series: (typeof WB_SERIES)[number]): Promise<ConnectorOutcome> {
   const countries = ECONOMIES.map((e) => e.iso3).join(";");
-  const url = `https://api.worldbank.org/v2/country/${countries}/indicator/${series.id}?format=json&date=2018:2025&per_page=1000`;
+  const url = `https://api.worldbank.org/v2/country/${countries}/indicator/${series.id}?format=json&date=2018:${new Date().getUTCFullYear() - 1}&per_page=1000`;
   const res = await getJson(url);
   if (!res.ok) return fail("worldbank", series.key, res.problem);
   if (!Array.isArray(res.data) || !Array.isArray(res.data[1]))
@@ -615,7 +634,7 @@ async function pullWorldBank(series: (typeof WB_SERIES)[number]): Promise<Connec
     const iso3 = typeof r.countryiso3code === "string" ? r.countryiso3code : null;
     const year = typeof r.date === "string" ? r.date : null;
     if (!iso3 || !year || !/^\d{4}$/.test(year) || r.indicator?.id !== series.id) continue;
-    const node = isoToNode.get(iso3) ?? (typeof r.country?.id === "string" ? r.country.id : null);
+    const node = isoToNode.get(iso3);
     if (!node) continue;
     const value = usableNumber(r.value, {
       positive: series.key === "gdp" || series.key === "population",
@@ -632,7 +651,7 @@ async function pullWorldBank(series: (typeof WB_SERIES)[number]): Promise<Connec
       period: year,
       provenance: {
         sourceId: "worldbank",
-        asOf: meta?.lastupdated ?? "",
+        asOf: year,
         retrievedAt,
         status: "observed",
       },
@@ -640,12 +659,23 @@ async function pullWorldBank(series: (typeof WB_SERIES)[number]): Promise<Connec
   }
   if (readings.length === 0) return fail("worldbank", series.key, PROBLEMS.empty);
   const deduped = new Map<string, Record<string, unknown>>();
-  for (const r of readings) if (!deduped.has(r.key as string)) deduped.set(r.key as string, r);
+  for (const r of readings) {
+    if (deduped.has(r.key as string))
+      return fail(
+        "worldbank",
+        series.key,
+        "Duplicate source observations. Previous data retained.",
+      );
+    deduped.set(r.key as string, r);
+  }
   return {
     sourceId: "worldbank",
     key: series.key,
-    asOf: meta?.lastupdated ?? "",
+    asOf: String(Math.max(...readings.map((r) => Number(r.period)))),
     retrievedAt,
+    note: meta?.lastupdated
+      ? `Publisher dataset revision date: ${meta.lastupdated}; not a per-observation publication time.`
+      : undefined,
     status: "observed",
     ok: true,
     payload: JSON.stringify([...deduped.values()]),
@@ -682,7 +712,16 @@ async function pullComtrade(period: string): Promise<ConnectorOutcome> {
   const totals = new Map<string, { exports?: number; imports?: number }>();
   for (const row of rows) {
     if (typeof row !== "object" || row === null) continue;
-    const r = row as { reporterCode?: unknown; flowCode?: unknown; primaryValue?: unknown };
+    const r = row as {
+      reporterCode?: unknown;
+      flowCode?: unknown;
+      primaryValue?: unknown;
+      period?: unknown;
+      partnerCode?: unknown;
+      cmdCode?: unknown;
+    };
+    if (String(r.period) !== period || r.partnerCode !== 0 || r.cmdCode !== "TOTAL")
+      return fail("comtrade", `comtrade:${period}`, PROBLEMS.shape);
     const reporter = codeToNode.get(Number(r.reporterCode));
     if (!reporter) continue;
     const value = usableNumber(r.primaryValue, { positive: true });
@@ -731,14 +770,6 @@ async function pullComtrade(period: string): Promise<ConnectorOutcome> {
     ok: true,
     payload: JSON.stringify(flows),
   };
-}
-
-function gdeltStamp(raw: string): number | undefined {
-  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(raw.trim());
-  if (!m) return undefined;
-  const [, y, mo, d, h, mi, s] = m;
-  const ms = Date.UTC(+y, +mo - 1, +d, +h, +mi, +s);
-  return Number.isFinite(ms) && ms > 0 ? ms : undefined;
 }
 
 const GDELT_MIN_INTERVAL_MS = 8_000;
@@ -841,6 +872,8 @@ async function pullGdeltHeadlines(topic: string): Promise<ConnectorOutcome> {
     if (seen.has(url)) continue;
     seen.add(url);
     const at = typeof r.seendate === "string" ? r.seendate : "";
+    const seenTime = sourceDateMs(at);
+    if (!seenTime || seenTime > retrievedAt || !/^https?:\/\//.test(url)) continue;
     items.push({
       key: url,
       title: title.slice(0, 300),
@@ -851,17 +884,10 @@ async function pullGdeltHeadlines(topic: string): Promise<ConnectorOutcome> {
     });
   }
   if (items.length === 0) return fail("gdelt", `headlines:${topic}`, PROBLEMS.empty);
-  let publishedAt: number | undefined;
-  for (const item of items) {
-    const stamp = gdeltStamp(item.seenAt);
-    if (stamp !== undefined && (publishedAt === undefined || stamp > publishedAt))
-      publishedAt = stamp;
-  }
   return {
     sourceId: "gdelt",
     key: `headlines:${topic}`,
     asOf: items[0].seenAt,
-    publishedAt,
     retrievedAt,
     status: "observed",
     ok: true,
@@ -956,7 +982,7 @@ async function pullEcbFx(): Promise<ConnectorOutcome> {
         asOf: row.date,
         retrievedAt,
         status: "observed",
-        note: "ECB reference rate, fixed 14:15 CET. Not an executable quote.",
+        note: "ECB reference rate, usually published around 16:00 CET/CEST on TARGET business days. Not an executable quote.",
       },
     });
   }
@@ -1053,8 +1079,20 @@ export async function coordinateSourceRefresh(
   let out: ConnectorOutcome[] = [];
   try {
     if (sourceId === "worldbank")
-      for (const series of WB_SERIES) out.push(await pullWorldBank(series));
-    if (sourceId === "comtrade") out = [await pullComtrade(await latestComtradeYear())];
+      out = await Promise.all(WB_SERIES.map((series) => pullWorldBank(series)));
+    if (sourceId === "comtrade") {
+      const newestYear = await latestComtradeYear();
+      let latest = await pullComtrade(newestYear);
+      if (!latest.ok && (latest.problem === PROBLEMS.empty || latest.problem === PROBLEMS.shape)) {
+        const previous = await pullComtrade(String(Number(newestYear) - 1));
+        if (previous.ok)
+          latest = {
+            ...previous,
+            note: `No complete validated totals for ${newestYear}; retained latest available checked year ${previous.asOf}. Public preview coverage is limited.`,
+          };
+      }
+      out = [latest];
+    }
     if (sourceId === "ecb") out = [await pullEcbFx(), ...(await pullEcbYield())];
     if (sourceId === "gdelt") {
       for (const topic of ATTENTION_TOPICS) out.push(await pullGdeltHeadlines(topic));
@@ -1078,46 +1116,12 @@ export const refreshAttention = createServerFn({ method: "POST" })
 export const refreshEcb = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => refreshInput.parse(d))
   .handler(({ data }) => coordinateSourceRefresh("ecb", data.force));
-export const refreshOnAccess = createServerFn({ method: "POST" }).handler(async () => {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [observations, runs] = await Promise.all([
-    supabaseAdmin
-      .from("observations")
-      .select("source_id,retrieved_at")
-      .eq("ok", true)
-      .order("retrieved_at", { ascending: false })
-      .limit(100),
-    supabaseAdmin
-      .from("source_runs")
-      .select("source_id,retrieved_at")
-      .order("retrieved_at", { ascending: false })
-      .limit(100),
-  ]);
-  if (observations.error || runs.error) throw new Error("Source freshness could not be checked.");
-  const ids = ["worldbank", "comtrade", "gdelt", "ecb"] as const;
-  const due = sourcesDue(
-    ids.map((sourceId) => {
-      const successfulDates = observations.data
-        .filter((r) => r.source_id === sourceId)
-        .map((r) => Date.parse(r.retrieved_at));
-      return {
-        sourceId,
-        lastVerifiedAt: successfulDates.length ? Math.min(...successfulDates) : 0,
-        lastAttemptAt: Math.max(
-          0,
-          ...runs.data
-            .filter((r) => r.source_id === sourceId)
-            .map((r) => Date.parse(r.retrieved_at)),
-        ),
-      };
-    }),
-    Date.now(),
-  );
-  const results = await Promise.all(
-    ids
-      .filter((id) => due.includes(id))
-      .map(async (id) => ({ sourceId: id, ...(await coordinateSourceRefresh(id)) })),
-  );
-  return { results };
-});
+export const refreshOnAccess = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({ sourceId: z.enum(["worldbank", "comtrade", "gdelt", "ecb"]) })
+      .strict()
+      .parse(data),
+  )
+  .handler(({ data }) => coordinateSourceRefresh(data.sourceId));
 export type { DataStatus };

@@ -3,6 +3,7 @@ import { Link } from "@/lib/router-shim";
 import { useQueryState } from "@/lib/backend/shim";
 import { Pause, Play, RefreshCw } from "lucide-react";
 import { api } from "@/lib/backend/api";
+import { evidenceStatus, localSourceTime } from "@/lib/source-time";
 import { cn } from "@/lib/utils";
 import { sourceById } from "@/lib/sources";
 import {
@@ -41,7 +42,7 @@ export function SourceHealthChip({ className }: { className?: string }) {
   const total = rows.length;
   const verified = rows.filter((r) => r.lastSuccessAt > 0).length;
   // Failing *now*: the latest attempt is no newer than the last verified read.
-  const held = rows.filter((r) => r.lastAttemptAt > 0 && r.lastAttemptAt > r.lastSuccessAt).length;
+  const held = rows.filter((r) => !r.ok && r.lastSuccessAt > 0).length;
 
   const tone =
     total === 0 || verified === 0
@@ -73,8 +74,7 @@ export function SourceHealthChip({ className }: { className?: string }) {
                 r.lastSuccessAt === 0
                   ? "no verified reading yet"
                   : `last verified ${relativeAge(r.lastSuccessAt)}`;
-              const healthWord =
-                r.lastAttemptAt > r.lastSuccessAt ? " · latest attempt failed" : "";
+              const healthWord = !r.ok ? " · one or more dataset refreshes failed" : "";
               return `${name}: ${state}${healthWord}`;
             })
             .join("\n");
@@ -164,8 +164,9 @@ export function LiveSignal({
   // The only clock in the live layer. Everything that depends on "now" is
   // rendered from this component's own tick, so no page or panel re-renders once
   // a second just to keep a countdown honest.
-  const [now, tick] = useState(() => Date.now());
+  const [now, tick] = useState(0);
   useEffect(() => {
+    tick(Date.now());
     const id = window.setInterval(() => tick(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
@@ -175,16 +176,12 @@ export function LiveSignal({
   const never = lastVerifiedAt === 0;
   // A failure only counts as current health if it is newer than the reading we
   // are showing. An old error next to a fresh reading is history, not status.
-  const failing = Boolean(problem) && lastAttemptAt > lastVerifiedAt;
+  const failing = Boolean(problem);
 
   const cooling = failing && retryInMs !== undefined && retryInMs > 0;
   const coolMinutes = cooling ? Math.max(1, Math.ceil(retryInMs / 60000)) : 0;
 
-  const word = never
-    ? "NO VERIFIED DATA YET"
-    : failing
-      ? "SOURCE UNAVAILABLE"
-      : FRESHNESS_LABEL[freshness];
+  const word = evidenceStatus(sourceId, lastVerifiedAt, refreshing, now).toUpperCase();
 
   const tone = never
     ? "var(--exec-crimson)"
@@ -230,8 +227,12 @@ export function LiveSignal({
       {/* The age. `aria-hidden` because it changes every second and would
           otherwise be announced continuously; the static title carries the
           precise time for anyone who needs it. */}
-      <span className="exec-num min-w-0 text-[12px] text-[var(--exec-ink-dim)]" aria-hidden>
-        {never ? "no successful fetch recorded" : `updated ${relativeAge(lastVerifiedAt)}`}
+      <span
+        className="exec-num min-w-0 text-[12px] text-[var(--exec-ink-dim)]"
+        title={utcDateTime(lastVerifiedAt)}
+        aria-hidden
+      >
+        {never ? "no successful fetch recorded" : `retrieved ${localSourceTime(lastVerifiedAt)}`}
       </span>
       <span className="sr-only">
         {never
@@ -242,14 +243,27 @@ export function LiveSignal({
 
       {/* Where the source supplies its own publication time, say so: it is
           routinely older than the fetch, and that gap is information. */}
+      <span
+        className="exec-num text-[12px] text-[var(--exec-ink-dim)]"
+        title={lastAttemptAt ? utcDateTime(lastAttemptAt) : undefined}
+      >
+        Attempt: {localSourceTime(lastAttemptAt)}
+      </span>
+      {problem ? (
+        <span className="text-xs text-muted-foreground" role="status">
+          {problem}
+        </span>
+      ) : null}
       {publishedAt ? (
         <span
           className="exec-num min-w-0 text-[12px] text-[var(--exec-ink-dim)]"
-          title="The publisher's own timestamp for the newest item"
+          title={utcDateTime(publishedAt)}
         >
-          newest item {relativeAge(publishedAt)}
+          publication {localSourceTime(publishedAt)}
         </span>
-      ) : null}
+      ) : (
+        <span className="exec-label">Publication time not supplied</span>
+      )}
 
       {paused ? (
         <span className="chip shrink-0 text-[var(--exec-ink-dim)]">LIVE UPDATES PAUSED</span>
@@ -274,7 +288,7 @@ export function LiveSignal({
           className="exec-num shrink-0 text-[12px] text-[var(--exec-ink-muted)]"
           title="When the poll governor will next allow this source to be asked"
         >
-          next poll in ~{Math.max(1, Math.round((nextAttemptAt - now) / 60000))}m
+          eligible check {localSourceTime(nextAttemptAt)}
         </span>
       ) : null}
 
@@ -318,6 +332,26 @@ export function LiveSignal({
           {paused ? "Resume" : "Pause"}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** A website clock, deliberately separate from evidence retrieval times. */
+export function WebsiteClock() {
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <div
+      className="label py-3 text-muted-foreground"
+      data-testid="website-clock"
+      title={now ? new Date(now).toISOString() : undefined}
+    >
+      Website clock · <span aria-hidden="true">{now ? localSourceTime(now) : "—"}</span>
+      <span className="sr-only">Local time; not a data update timestamp.</span>
     </div>
   );
 }

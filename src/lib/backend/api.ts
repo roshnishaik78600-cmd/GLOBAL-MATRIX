@@ -7,6 +7,7 @@
  * Privileged work (brief generation, source refresh) is delegated to the
  * TanStack Start server functions in ./server.
  */
+import { validateOutcome } from "@/lib/ingestion-validation";
 import { defineFn, type FnRef } from "./shim";
 import { supabase } from "@/integrations/supabase/client";
 import { currentUserId, requireUserId, cleanKey, watchedKeys } from "./supabase-helpers";
@@ -1298,7 +1299,8 @@ function toObservation(row: {
     sourceId: row.source_id,
     key: row.key,
     asOf: row.as_of,
-    publishedAt: row.published_at ? Date.parse(row.published_at) : undefined,
+    publishedAt:
+      row.source_id !== "gdelt" && row.published_at ? Date.parse(row.published_at) : undefined,
     retrievedAt: Date.parse(row.retrieved_at),
     status: (DATA_STATUSES.includes(row.status) ? row.status : "unavailable") as DataStatus,
     note: row.note ?? undefined,
@@ -1309,14 +1311,16 @@ function toObservation(row: {
 }
 
 async function observationsQuery(args: { sourceId: string }): Promise<Observation[]> {
-  const { data: rows } = await supabase
+  const { data: rows, error } = await supabase
     .from("observations")
     .select("*")
     .eq("source_id", args.sourceId);
+  if (error) throw new Error("Stored readings could not be loaded. Please retry.");
   const latest = new Map<string, Observation>();
   for (const r of rows ?? []) {
     if (!r.ok) continue;
     const obs = toObservation(r);
+    if (!validateOutcome({ ...obs, status: "observed" }).ok) continue;
     const prev = latest.get(r.key);
     if (prev && prev.retrievedAt >= obs.retrievedAt) continue;
     latest.set(r.key, applyStaleness(obs));
@@ -1387,7 +1391,8 @@ async function sourceStatus(args: { sourceId: string }): Promise<SourceStatus | 
     if (retrievedAt > lastVerifiedAt) {
       lastVerifiedAt = retrievedAt;
       asOf = r.as_of;
-      publishedAt = r.published_at ? Date.parse(r.published_at) : undefined;
+      publishedAt =
+        r.source_id !== "gdelt" && r.published_at ? Date.parse(r.published_at) : undefined;
       status = applyStaleness(toObservation(r)).status;
     }
   }
@@ -1403,11 +1408,20 @@ async function sourceStatus(args: { sourceId: string }): Promise<SourceStatus | 
       problem = a.problem;
     }
   }
-  if (lastVerifiedAt >= newestFailureAt) problem = undefined;
+  const unresolved = attempts.filter(
+    (a) =>
+      !a.ok &&
+      !readings?.some(
+        (r) => r.ok && r.key === a.key && Date.parse(r.retrieved_at) >= Date.parse(a.retrieved_at),
+      ),
+  );
+  problem = unresolved.find((a) => a.problem)?.problem ?? undefined;
+  if ((readings ?? []).some((r) => r.ok && applyStaleness(toObservation(r)).status === "stale"))
+    status = "stale";
 
   return {
     sourceId: args.sourceId,
-    ok: lastVerifiedAt > 0 && lastAttemptAt <= lastVerifiedAt,
+    ok: lastVerifiedAt > 0 && unresolved.length === 0,
     status: lastVerifiedAt === 0 ? "unavailable" : status,
     asOf,
     publishedAt,
@@ -1459,7 +1473,8 @@ async function sourceHealth() {
       if (retrievedAt > lastSuccessAt) {
         lastSuccessAt = retrievedAt;
         asOf = r.as_of;
-        publishedAt = r.published_at ? Date.parse(r.published_at) : undefined;
+        publishedAt =
+          r.source_id !== "gdelt" && r.published_at ? Date.parse(r.published_at) : undefined;
         status = applyStaleness(toObservation(r)).status;
       }
     }
@@ -1475,10 +1490,20 @@ async function sourceHealth() {
         problem = a.problem;
       }
     }
-    if (lastSuccessAt >= newestFailureAt) problem = undefined;
+    const unresolved = runs.filter(
+      (a) =>
+        !a.ok &&
+        !rows.some(
+          (r) =>
+            r.ok && r.key === a.key && Date.parse(r.retrieved_at) >= Date.parse(a.retrieved_at),
+        ),
+    );
+    problem = unresolved.find((a) => a.problem)?.problem ?? undefined;
+    if (rows.some((r) => r.ok && applyStaleness(toObservation(r)).status === "stale"))
+      status = "stale";
 
     const neverContacted = lastAttemptAt === 0 && lastSuccessAt === 0;
-    const failingNow = lastAttemptAt > lastSuccessAt;
+    const failingNow = unresolved.length > 0;
 
     return {
       sourceId,
@@ -1491,6 +1516,21 @@ async function sourceHealth() {
       publishedAt,
       nextAttemptAt: 0,
       consecutiveFailures: 0,
+      referencePeriods: [
+        ...new Set(
+          [...perKey.values()].flatMap((r) => {
+            if (sourceId !== "worldbank") return [r.as_of];
+            try {
+              const payload: unknown = JSON.parse(r.payload);
+              return Array.isArray(payload)
+                ? payload.flatMap((item: { period?: string }) => (item.period ? [item.period] : []))
+                : [];
+            } catch {
+              return [];
+            }
+          }),
+        ),
+      ].sort(),
       readingCount: perKey.size,
       cadence: POLL[sourceId]?.cadence ?? "on demand",
       problem: neverContacted ? undefined : problem,

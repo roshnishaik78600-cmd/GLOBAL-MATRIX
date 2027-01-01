@@ -17,6 +17,7 @@ import {
 } from "@/hooks/use-verified-data";
 import { LiveSignal } from "@/components/viz/Live";
 import { getNode } from "@/lib/intel/nodes";
+import { sourceDateMs, localSourceTime } from "@/lib/source-time";
 import { reportedPercent, verifiedGrowth } from "@/lib/markets-presentation";
 
 /**
@@ -52,6 +53,7 @@ function LiveLine({ data }: { data: Verified<unknown> }) {
       onTogglePause={() => data.setPaused(!data.paused)}
       skipped={data.skipped}
       retryInMs={data.retryInMs}
+      nextAttemptAt={data.nextAttemptAt}
       className="mt-1.5"
     />
   );
@@ -458,7 +460,7 @@ function AttentionPanel() {
  * reasonably mistake for a confirmed event, so every row carries its publisher
  * and its timestamp.
  */
-function HeadlinesPanel() {
+export function SourcedHeadlines() {
   const headlines = useHeadlinesData();
 
   if (headlines.data === null) {
@@ -469,7 +471,19 @@ function HeadlinesPanel() {
     );
   }
 
-  const items: Headline[] = headlines.data;
+  const items: Headline[] = [
+    ...new Map(
+      headlines.data
+        .filter(
+          (h) =>
+            h.provenance.sourceId === "gdelt" &&
+            h.provenance.status === "observed" &&
+            sourceDateMs(h.seenAt) !== undefined &&
+            /^https?:\/\//.test(h.url),
+        )
+        .map((h) => [h.url, h]),
+    ).values(),
+  ].sort((a, b) => (sourceDateMs(b.seenAt) ?? 0) - (sourceDateMs(a.seenAt) ?? 0));
   if (items.length === 0) {
     return (
       <Panel title="Latest coverage" meta="linked to publishers" className="h-full">
@@ -498,6 +512,10 @@ function HeadlinesPanel() {
           }}
         />
         <LiveLine data={headlines} />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Sourced news coverage, not confirmed events or severity. Dates are GDELT indexing times,
+          not publisher publication times; retained articles may be older than this visit.
+        </p>
       </div>
       <ul className="divide-y divide-rule">
         {items.slice(0, 9).map((h) => (
@@ -511,9 +529,7 @@ function HeadlinesPanel() {
               <p className="line-clamp-2 text-[12px] leading-snug">{h.title}</p>
               <p className="num mt-1 truncate text-[12px] text-muted-foreground">
                 {h.domain}
-                {h.seenAt
-                  ? ` · ${h.seenAt.slice(0, 13).replace(/(\d{4})(\d{2})(\d{2})T(\d{2})/, "$1-$2-$3 $4:00")} UTC`
-                  : ""}
+                {h.seenAt ? ` · Indexed ${localSourceTime(sourceDateMs(h.seenAt) ?? 0)}` : ""}
               </p>
             </a>
           </li>
@@ -541,7 +557,7 @@ export function AttentionSection() {
         <AttentionPanel />
       </div>
       <div className="lg:col-span-3">
-        <HeadlinesPanel />
+        <SourcedHeadlines />
       </div>
     </div>
   );

@@ -66,3 +66,28 @@ describe("validated ingestion", () => {
     expect(validateOutcome({ ...outcome, ok: false, status: "unavailable" }).ok).toBe(false);
   });
 });
+
+it("rejects future observations and publication dates after retrieval", () => {
+  expect(
+    validateOutcome({ ...outcome, payload: JSON.stringify([{ ...row, period: "2099" }]) }).ok,
+  ).toBe(false);
+  expect(validateOutcome({ ...outcome, publishedAt: at + 1000 }).ok).toBe(false);
+});
+it("rejects synthetic scenarios in the sourced headline feed", () => {
+  expect(
+    validateOutcome({
+      ...outcome,
+      sourceId: "gdelt",
+      key: "headlines:test",
+      payload: JSON.stringify([
+        {
+          key: "scenario",
+          title: "Hypothetical",
+          url: "https://example.org",
+          seenAt: "20260101T010000Z",
+          provenance: { ...row.provenance, sourceId: "gdelt", status: "scenario" },
+        },
+      ]),
+    }).ok,
+  ).toBe(false);
+});

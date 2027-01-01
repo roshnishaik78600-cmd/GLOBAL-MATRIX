@@ -34,7 +34,11 @@ export const Route = createFileRoute("/api/public/jobs/refresh-sources")({
             results[id] = { error: "refresh failed" };
           }
         }
-        return Response.json({ ok: true, results });
+        const ok = Object.values(results).every((result) => {
+          const row = result as { error?: string; failed?: number };
+          return !row.error && !row.failed;
+        });
+        return Response.json({ ok, results }, { status: ok ? 200 : 502 });
       },
     },
   },

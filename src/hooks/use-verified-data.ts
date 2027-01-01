@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
+import { watchSourceAccess } from "@/lib/source-lifecycle";
+import { evidenceStatus } from "@/lib/source-time";
 import { useServerFn } from "@tanstack/react-start";
 import { refreshOnAccess } from "@/lib/backend/server";
 import { useConvex, useQuery, useQueryState } from "@/lib/backend/shim";
@@ -86,6 +89,8 @@ export type RunOutcome = {
   retryInMs?: number;
   refreshed?: number;
   failed?: number;
+  error?: string;
+  nextAttemptAt?: number;
 };
 
 /**
@@ -120,6 +125,8 @@ export type Verified<T> = {
   /** Set when the last requested run was refused by the governor. */
   skipped?: "in_flight" | "cooling_down";
   retryInMs?: number;
+  nextAttemptAt?: number;
+  error?: string;
 };
 
 const parse = <T>(rows: Row[], prefix: string): T[] => {
@@ -225,7 +232,6 @@ function useSourcePaused(sourceId: string): [boolean, (p: boolean) => void] {
 }
 
 /** Sources this page session has already asked for, so a mount cannot loop. */
-const attempted = new Set<string>();
 
 /* ------------------------------------------------------------------ */
 /* The shared reader                                                   */
@@ -247,6 +253,7 @@ function useRun(
 
   const request = useCallback(
     async (force: boolean) => {
+      if (inFlight.has(sourceId)) return;
       announceRefresh(sourceId, true);
       try {
         const result = (await run(force)) as RunOutcome | undefined;
@@ -255,12 +262,16 @@ function useRun(
           retryInMs: result?.retryInMs,
           refreshed: result?.refreshed,
           failed: result?.failed,
+          nextAttemptAt: result?.nextAttemptAt,
         });
       } catch {
         // A failed run is already recorded server-side and renders as an honest
         // unavailable state. Swallowing it here keeps a transport error out of
         // the console, where it would read as the product being broken.
-        setOutcome({});
+        setOutcome({
+          error:
+            "Refresh could not be completed. Stored readings are unchanged; retry this source.",
+        });
       } finally {
         announceRefresh(sourceId, false);
         void queryClient.invalidateQueries({
@@ -312,8 +323,10 @@ export function useSourceControl(sourceId: string) {
     paused,
     setPaused,
     refreshing,
+    problem: outcome.error,
     skipped: outcome.skipped,
     retryInMs: outcome.retryInMs,
+    nextAttemptAt: outcome.nextAttemptAt,
     refresh: useCallback(() => request(true), [request]),
   };
 }
@@ -341,27 +354,6 @@ function useVerified<E>({
   const health = healthQuery.data;
   const [pausedHere, setPausedHere] = useSourcePaused(sourceId);
   const { request: runOnce, refreshing, outcome } = useRun(sourceId, run);
-  const started = useRef(false);
-
-  /**
-   * Bootstrap only.
-   *
-   * The server polls on its own schedule; this fires at most once per page
-   * session, and only when the cache is empty or expired, so a freshly deployed
-   * environment is not blank until the first cron tick. It is deliberately not
-   * a polling loop — the interval belongs to the publisher, and it lives in
-   * `convex/crons.ts`.
-   */
-  useEffect(() => {
-    if (started.current) return;
-    if (rows === undefined || pausedHere) return;
-    started.current = true;
-    if (attempted.has(sourceId)) return;
-    attempted.add(sourceId);
-    if (!expired(rows, windowMs)) return;
-    void runOnce(false);
-  }, [rows, pausedHere, sourceId, windowMs, runOnce]);
-
   const refetchRows = rowsQuery.refetch;
   const refetchHealth = healthQuery.refetch;
   const refresh = useCallback(async () => {
@@ -375,26 +367,39 @@ function useVerified<E>({
   return {
     sourceId,
     data: readings,
-    status: readings === null ? "" : readings.length > 0 ? "observed" : "unavailable",
+    status:
+      readings === null
+        ? ""
+        : readings.length > 0
+          ? evidenceStatus(sourceId, newest(matchingRows), false, Date.now()) === "Stale"
+            ? "stale"
+            : "observed"
+          : "unavailable",
     asOf: latestAsOf(matchingRows),
     // The newest verified fetch. Not the newest attempt: a failed attempt is
     // not a reason to tell a reader their data is fresh.
     retrievedAt: newest(matchingRows),
-    problem: rowsQuery.error
-      ? "Stored readings could not be loaded. Retry this source."
-      : healthQuery.error
-        ? "Source refresh status could not be loaded; stored observations remain available."
-        : health?.problem,
+    problem:
+      outcome.error ??
+      (rowsQuery.error
+        ? "Stored readings could not be loaded. Retry this source."
+        : healthQuery.error
+          ? "Source refresh status could not be loaded; stored observations remain available."
+          : health?.problem),
     refreshing,
     lastVerifiedAt: health?.lastVerifiedAt ?? 0,
     lastAttemptAt: health?.lastAttemptAt ?? 0,
-    publishedAt: health?.publishedAt,
+    publishedAt: matchingRows.reduce<number | undefined>(
+      (latest, r) => (r.publishedAt ? Math.max(latest ?? 0, r.publishedAt) : latest),
+      undefined,
+    ),
     cadence: health?.cadence ?? "",
     paused: pausedHere,
     setPaused: setPausedHere,
     refresh,
     skipped: outcome.skipped,
     retryInMs: outcome.retryInMs,
+    nextAttemptAt: outcome.nextAttemptAt,
   };
 }
 
@@ -537,22 +542,39 @@ export function macroSeries(
 /* Freshness check on app entry                                        */
 /* ------------------------------------------------------------------ */
 
-let entryChecked = false;
-/** Check once on website entry; the shared server coordinator owns due decisions. */
+/** Access checks share source state and let each completed source update independently. */
 export function useEntryFreshnessCheck() {
   const refresh = useServerFn(refreshOnAccess);
   const queryClient = useQueryClient();
-  useEffect(() => {
-    if (entryChecked) return;
-    entryChecked = true;
-    void refresh()
-      .catch(() => {
-        entryChecked = false;
-      })
-      .finally(() => {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  useEffect(
+    () =>
+      watchSourceAccess(() => {
         void queryClient.invalidateQueries({
           predicate: (q) => String(q.queryKey[0] ?? "").startsWith("observations."),
         });
-      });
-  }, [refresh, queryClient]);
+        for (const sourceId of ["worldbank", "comtrade", "gdelt", "ecb"] as const) {
+          if (paused.has(sourceId) || inFlight.has(sourceId)) continue;
+          announceRefresh(sourceId, true);
+          void refresh({ data: { sourceId } })
+            .catch(() => {
+              /* Retained cache remains readable; manual control provides retry. */
+            })
+            .finally(() => {
+              announceRefresh(sourceId, false);
+              void queryClient.invalidateQueries({
+                predicate: (q) => {
+                  const path = String(q.queryKey[0] ?? "");
+                  const args = q.queryKey[1] as { sourceId?: string } | undefined;
+                  return (
+                    path.startsWith("observations.") &&
+                    (!args?.sourceId || args.sourceId === sourceId)
+                  );
+                },
+              });
+            });
+        }
+      }),
+    [refresh, queryClient, pathname],
+  );
 }

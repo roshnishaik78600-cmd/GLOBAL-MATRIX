@@ -1,3 +1,5 @@
+import { EvidenceTime } from "@/components/viz/EvidenceTime";
+import { evidenceStatus } from "@/lib/source-time";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, Skeleton } from "@/components/viz/core";
@@ -18,9 +20,26 @@ export function SourceDates({
     <details className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
       <summary className="cursor-pointer text-foreground">Source, dates & methodology</summary>
       <div className="mt-3 space-y-2">
-        <p>Reading retrieved: {retrievalStamp(source.retrievedAt)}</p>
-        <p>Last successful source refresh: {retrievalStamp(source.lastVerifiedAt)}</p>
-        <p>Last source attempt: {retrievalStamp(source.lastAttemptAt)}</p>
+        <p>
+          Reading retrieved: <EvidenceTime at={source.retrievedAt} />
+        </p>
+        <p>
+          Last successful source refresh: <EvidenceTime at={source.lastVerifiedAt} />
+        </p>
+        <p>
+          Last source attempt: <EvidenceTime at={source.lastAttemptAt} />
+        </p>
+        <p>Observation/reference period: {source.asOf || "Unavailable"}</p>
+        <p>
+          Publisher publication time:{" "}
+          {source.publishedAt ? <EvidenceTime at={source.publishedAt} /> : "Not supplied"}
+        </p>
+        <p>
+          Status:{" "}
+          {evidenceStatus(source.sourceId, source.retrievedAt, source.refreshing, Date.now())}{" "}
+          (retrieval freshness, not publication recency)
+        </p>
+        <p>Next eligible check: determined by the server governor; {source.cadence}</p>
         {source.problem ? <p role="status">{source.problem}</p> : null}
         {children}
         <Button

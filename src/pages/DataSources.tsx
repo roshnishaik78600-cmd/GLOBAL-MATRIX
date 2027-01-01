@@ -1,3 +1,4 @@
+import { SourcedHeadlines } from "@/components/viz/VerifiedPanels";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useConvex, useQueryState } from "@/lib/backend/shim";
@@ -11,9 +12,10 @@ import { Skeleton } from "@/components/viz/core";
 import { SOURCE_LIST, formatAsOf } from "@/lib/sources";
 import { freshnessOf, type Freshness } from "@/lib/freshness";
 import { timestamp } from "@/lib/format";
-import { LiveSignal } from "@/components/viz/Live";
+import { LiveSignal, WebsiteClock } from "@/components/viz/Live";
 import { useSourceControl } from "@/hooks/use-verified-data";
 import { retrievalStamp } from "@/lib/trade-presentation";
+import { localSourceTime } from "@/lib/source-time";
 import { POLL } from "@/lib/sources-poll";
 
 /**
@@ -110,6 +112,8 @@ const KINDS = [
 type Health = {
   sourceId: string;
   ok: boolean;
+  status: string;
+  referencePeriods?: string[];
   /** Timestamp of the most recent attempt, successful or not. */
   retrievedAt: number;
   asOf: string;
@@ -132,7 +136,9 @@ type Health = {
  * nothing is indistinguishable from a broken button.
  */
 function RefreshAllButton() {
-  const [asked, setAsked] = useState<{ refused: number; total: number } | null>(null);
+  const [asked, setAsked] = useState<{ refused: number; failed: number; total: number } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const convex = useConvex();
   const queryClient = useQueryClient();
@@ -156,6 +162,7 @@ function RefreshAllButton() {
     });
     setAsked({
       refused: results.filter((r) => r?.skipped !== undefined).length,
+      failed: results.filter((r) => !r || (typeof r.failed === "number" && r.failed > 0)).length,
       total: results.length,
     });
   };
@@ -173,9 +180,11 @@ function RefreshAllButton() {
       </Button>
       {asked ? (
         <span className="exec-label text-[var(--exec-ink-dim)]">
-          {asked.refused === 0
-            ? `${asked.total} SOURCES ASKED`
-            : `${asked.total - asked.refused} ASKED · ${asked.refused} HELD BY THEIR OWN SCHEDULE`}
+          {asked.failed
+            ? `${asked.failed} FAILED OR PARTIAL · STORED READINGS RETAINED`
+            : asked.refused === 0
+              ? `${asked.total} SOURCES ASKED`
+              : `${asked.total - asked.refused} ASKED · ${asked.refused} HELD BY THEIR OWN SCHEDULE`}
         </span>
       ) : null}
     </div>
@@ -193,6 +202,9 @@ export default function DataSources() {
       title="Data sources"
       lede="Every connector, the period its data describes, when we pulled it, and what it cannot prove."
     >
+      <div className="lg:col-span-12">
+        <WebsiteClock />
+      </div>
       {/* --------------------------------------------------- MONITORING BOARD -- */}
       <div className="lg:col-span-12">
         <div className="gm-source-register grid grid-cols-1 gap-0">
@@ -221,6 +233,10 @@ export default function DataSources() {
             ))
           )}
         </div>
+      </div>
+
+      <div className="lg:col-span-12">
+        <SourcedHeadlines />
       </div>
 
       {/* The four labels, before anything the reader has to interpret. */}
@@ -327,22 +343,33 @@ function SourceCard({
   // data the product has on a feed that is only temporarily unreachable.
   const hasReading = !neverContacted && row.lastSuccessAt > 0 && row.asOf !== "";
   const throttled = hasReading && !row.ok;
+  const periods = row?.referencePeriods ?? [];
+  const periodRange =
+    periods.length > 1
+      ? `${formatAsOf(periods[0] ?? "")} – ${formatAsOf(periods[periods.length - 1] ?? "")}`
+      : formatAsOf(periods[0] ?? row?.asOf ?? "");
 
-  const status: Freshness = hasReading ? freshnessOf(row.lastSuccessAt, source.id) : "unavailable";
+  const status: Freshness = hasReading
+    ? row.status === "stale"
+      ? "delayed"
+      : freshnessOf(row.lastSuccessAt, source.id)
+    : "unavailable";
 
   const word = neverContacted
     ? "NEVER CONTACTED"
-    : !hasReading
-      ? "UNAVAILABLE"
-      : status === "live"
-        ? "VERIFIED"
-        : status === "recent"
+    : control.refreshing
+      ? "REFRESHING"
+      : !hasReading
+        ? "UNAVAILABLE"
+        : status === "live"
           ? "VERIFIED"
-          : status === "delayed"
-            ? "DELAYED"
-            : status === "historical"
-              ? "HISTORICAL"
-              : "UNAVAILABLE";
+          : status === "recent"
+            ? "VERIFIED"
+            : status === "delayed"
+              ? "DELAYED"
+              : status === "historical"
+                ? "HISTORICAL"
+                : "UNAVAILABLE";
 
   const tone =
     word === "VERIFIED"
@@ -388,8 +415,8 @@ function SourceCard({
         lastVerifiedAt={row?.lastSuccessAt ?? 0}
         lastAttemptAt={row?.lastAttemptAt ?? 0}
         publishedAt={row?.publishedAt}
-        problem={row?.problem}
-        nextAttemptAt={row?.nextAttemptAt}
+        problem={control.problem ?? row?.problem}
+        nextAttemptAt={control.nextAttemptAt ?? row?.nextAttemptAt}
         cadence={row?.cadence ?? source.dataType}
         refreshing={control.refreshing}
         paused={control.paused}
@@ -406,7 +433,8 @@ function SourceCard({
           <dd className="text-right text-xs text-muted-foreground">
             {!hasReading
               ? "No valid dataset"
-              : Date.now() - row.lastSuccessAt >= (POLL[source.id]?.minIntervalMs ?? Infinity)
+              : row.status === "stale" ||
+                  Date.now() - row.lastSuccessAt >= (POLL[source.id]?.minIntervalMs ?? Infinity)
                 ? "Due for a check · cached data"
                 : "Within check interval"}
           </dd>
@@ -417,14 +445,20 @@ function SourceCard({
         </div>
         <div className="flex items-baseline justify-between gap-3">
           <dt className="exec-label shrink-0">Observation period</dt>
-          <dd className="exec-num min-w-0 truncate text-right text-[13px] text-[var(--exec-ink)]">
-            {hasReading ? formatAsOf(row.asOf) || "Date unavailable" : "—"}
+          <dd className="exec-num min-w-0 break-words text-right text-[13px] text-[var(--exec-ink)]">
+            {hasReading
+              ? (source.id === "gdelt" ? "News indexed " : "Reference period ") +
+                (periodRange || "Date unavailable")
+              : "—"}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
           <dt className="exec-label shrink-0">Last verified fetch</dt>
-          <dd className="exec-num min-w-0 truncate text-right text-[13px] text-[var(--exec-ink)]">
-            {hasReading ? retrievalStamp(row.lastSuccessAt) : "No successful fetch"}
+          <dd
+            title={hasReading ? retrievalStamp(row.lastSuccessAt) : undefined}
+            className="exec-num min-w-0 break-words text-right text-[13px] text-[var(--exec-ink)]"
+          >
+            {hasReading ? localSourceTime(row.lastSuccessAt) : "No successful fetch"}
           </dd>
         </div>
         {/* Attempted and verified are deliberately two rows. A source that was
@@ -433,8 +467,21 @@ function SourceCard({
             cannot express both. */}
         <div className="flex items-baseline justify-between gap-3">
           <dt className="exec-label shrink-0">Last attempt</dt>
-          <dd className="exec-num min-w-0 truncate text-right text-[13px] text-[var(--exec-ink-dim)]">
-            {row && row.lastAttemptAt > 0 ? retrievalStamp(row.lastAttemptAt) : "Not yet attempted"}
+          <dd
+            title={row?.lastAttemptAt ? retrievalStamp(row.lastAttemptAt) : undefined}
+            className="exec-num min-w-0 break-words text-right text-[13px] text-[var(--exec-ink-dim)]"
+          >
+            {row && row.lastAttemptAt > 0
+              ? localSourceTime(row.lastAttemptAt)
+              : "Not yet attempted"}
+          </dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="exec-label shrink-0">Next eligible check</dt>
+          <dd className="text-right text-xs text-muted-foreground">
+            {(control.nextAttemptAt ?? row?.nextAttemptAt)
+              ? localSourceTime(control.nextAttemptAt ?? row?.nextAttemptAt ?? 0)
+              : "Determined by server governor on request"}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">

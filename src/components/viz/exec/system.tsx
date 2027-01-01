@@ -1,3 +1,4 @@
+import { EvidenceTime } from "@/components/viz/EvidenceTime";
 import type { ReactNode } from "react";
 import { Link } from "@/lib/router-shim";
 import { cn } from "@/lib/utils";
@@ -248,7 +249,7 @@ export function ProvenanceFoot({
       {period ? <span className="exec-label">data period {period}</span> : null}
       {retrievedAt ? (
         <span className="exec-num text-[12px] text-[var(--exec-ink-dim)]">
-          RETRIEVED {utcStamp(retrievedAt)}
+          RETRIEVED <EvidenceTime at={retrievedAt} />
         </span>
       ) : null}
       <FreshnessTag freshness={freshness} className="ml-auto" />

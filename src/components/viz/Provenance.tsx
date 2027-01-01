@@ -1,3 +1,4 @@
+import { EvidenceTime } from "@/components/viz/EvidenceTime";
 import { Database, Info } from "lucide-react";
 import {
   STATUS_HELP,
@@ -90,7 +91,7 @@ export function SourceLine({
         <span className="label whitespace-nowrap text-muted-foreground">data period {asOf}</span>
       ) : null}
       <span className="label whitespace-nowrap text-muted-foreground/70">
-        retrieved {timestamp(provenance.retrievedAt)}
+        retrieved <EvidenceTime at={provenance.retrievedAt} />
       </span>
       <StatusBadge status={provenance.status} />
     </div>

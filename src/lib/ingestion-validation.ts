@@ -1,8 +1,9 @@
 import { z } from "zod";
+import { sourceDateMs } from "./source-time";
 import type { ConnectorOutcome } from "./ecb";
 const stamp = z.number().finite().positive();
-const period = z.string().regex(/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/);
-const date = z.string().refine((s) => Number.isFinite(Date.parse(s)) || /^\d{8}T\d{6}Z$/.test(s));
+const period = z.string().refine((s) => sourceDateMs(s) !== undefined);
+const date = z.string().refine((s) => sourceDateMs(s) !== undefined);
 const provenance = z.object({
   sourceId: z.string(),
   retrievedAt: stamp,
@@ -52,14 +53,21 @@ export function validateOutcome(o: ConnectorOutcome): { ok: true } | { ok: false
     !o.key.trim() ||
     !Number.isFinite(o.retrievedAt) ||
     o.retrievedAt <= 0 ||
-    o.retrievedAt > Date.now() + 60_000
+    o.retrievedAt > Date.now() + 60_000 ||
+    (o.publishedAt !== undefined &&
+      (!Number.isFinite(o.publishedAt) || o.publishedAt <= 0 || o.publishedAt > o.retrievedAt))
   )
     return { ok: false, why: "Invalid source, key or retrieval date" };
   if (!o.ok)
     return o.status === "unavailable" && o.payload === "[]"
       ? { ok: true }
       : { ok: false, why: "Invalid failed outcome" };
-  if (o.status !== "observed" || !o.asOf)
+  if (
+    o.status !== "observed" ||
+    !o.asOf ||
+    sourceDateMs(o.asOf) === undefined ||
+    sourceDateMs(o.asOf)! > o.retrievedAt
+  )
     return { ok: false, why: "Missing observation date or status" };
   let readings: unknown;
   try {
@@ -88,6 +96,16 @@ export function validateOutcome(o: ConnectorOutcome): { ok: true } | { ok: false
       keys.has(parsed.data.key)
     )
       return { ok: false, why: "Duplicate reading or inconsistent provenance" };
+    const r = row as Record<string, unknown>;
+    for (const field of ["period", "date", "at", "seenAt"]) {
+      if (typeof r[field] === "string" && (sourceDateMs(r[field]) ?? Infinity) > o.retrievedAt)
+        return { ok: false, why: "Future observation date" };
+    }
+    if (
+      parsed.data.provenance.asOf !== o.asOf &&
+      sourceDateMs(parsed.data.provenance.asOf) === undefined
+    )
+      return { ok: false, why: "Invalid observation provenance date" };
     keys.add(parsed.data.key);
   }
   return { ok: true };
