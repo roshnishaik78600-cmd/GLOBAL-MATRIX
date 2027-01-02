@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { watchSourceAccess } from "@/lib/source-lifecycle";
 import { evidenceStatus } from "@/lib/source-time";
@@ -187,17 +187,23 @@ function announceRefresh(key: string, active: boolean) {
   for (const listener of refreshListeners) listener();
 }
 
+function subscribeRefresh(listener: () => void) {
+  refreshListeners.add(listener);
+  return () => {
+    refreshListeners.delete(listener);
+  };
+}
+
+/**
+ * The server never has a refresh in flight, so hydration must start from
+ * `false` even when the entry check has already begun one in the browser.
+ */
 function useRefreshing(key: string): boolean {
-  const [refreshing, setRefreshing] = useState(() => inFlight.has(key));
-  useEffect(() => {
-    const update = () => setRefreshing(inFlight.has(key));
-    refreshListeners.add(update);
-    update();
-    return () => {
-      refreshListeners.delete(update);
-    };
-  }, [key]);
-  return refreshing;
+  return useSyncExternalStore(
+    subscribeRefresh,
+    () => inFlight.has(key),
+    () => false,
+  );
 }
 
 /**

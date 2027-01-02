@@ -2,13 +2,13 @@
 
 ## Primary destinations
 
-| Destination | Route | Existing experience reused |
-| --- | --- | --- |
-| Intelligence Overview | `/app` | `Overview`; existing map, scenario metrics and source context retained; primary action opens the business profile |
-| Exposure Intelligence | `/app/assess` | Existing assessment, saved `business_profiles`, dependency matching, unique-event grouping and calculation detail dialog |
-| Risk Monitoring | `/app/events` | `Detection`; existing event filters, watchlist filter, event map and inspection |
-| Scenario & Impact Analysis | `/app/scenarios` | `Scenarios`; existing scenario builder and engine outputs |
-| My Business | `/app/business` | New lightweight directory linking existing assessment and `/app/billing`; no duplicated profile, billing or entitlement logic |
+| Destination                | Route            | Existing experience reused                                                                                                    |
+| -------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Intelligence Overview      | `/app`           | `Overview`; existing map, scenario metrics and source context retained; primary action opens the business profile             |
+| Exposure Intelligence      | `/app/assess`    | Existing assessment, saved `business_profiles`, dependency matching, unique-event grouping and calculation detail dialog      |
+| Risk Monitoring            | `/app/events`    | `Detection`; existing event filters, watchlist filter, event map and inspection                                               |
+| Scenario & Impact Analysis | `/app/scenarios` | `Scenarios`; existing scenario builder and engine outputs                                                                     |
+| My Business                | `/app/business`  | New lightweight directory linking existing assessment and `/app/billing`; no duplicated profile, billing or entitlement logic |
 
 ## Existing routes moved into contextual navigation (URLs unchanged)
 
@@ -23,6 +23,7 @@
 ## Components modified or added
 
 Modified:
+
 - `src/components/viz/navigation.ts`: one five-destination inventory, contextual route ownership and active section resolution.
 - `src/components/viz/IntelligenceRail.tsx`: five primary links only; expandable desktop spine.
 - `src/components/viz/Shell.tsx`: remove competing top-navigation list, same five mobile destinations, contextual section navigation, workspace menu; mount inspectors only for an actual selection.
@@ -33,6 +34,7 @@ Modified:
 - `src/routes/app/index.tsx`, `src/routes/app/events.tsx`, `src/routes/app/scenarios.tsx`: accurate page metadata.
 
 Added:
+
 - `src/components/viz/SectionNavigation.tsx`: section-scoped contextual links for every retained analytical page.
 - `src/components/viz/BusinessSourceContext.tsx`: existing World Bank GDP and Comtrade observations matched only to explicitly declared economies, never company-specific or live claims.
 - `src/routes/app/business.tsx`: account/profile directory.

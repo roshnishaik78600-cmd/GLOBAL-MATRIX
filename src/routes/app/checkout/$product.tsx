@@ -72,7 +72,7 @@ function Checkout() {
   if (!isProduct(product)) {
     return (
       <div className="p-8 text-sm text-muted-foreground">
-        Unknown product.{" "}
+        <h1 className="mb-2 text-lg font-semibold text-foreground">Unknown product</h1>
         <Link to="/pricing" className="text-primary">
           Back to pricing
         </Link>

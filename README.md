@@ -42,7 +42,7 @@ Yet the information needed to understand these relationships is often fragmented
 
 **GlobalMatrix addresses a more useful question than “What happened?”**
 
-*Why might it matter to a business, which dependencies should be investigated, and what could happen next?*
+_Why might it matter to a business, which dependencies should be investigated, and what could happen next?_
 
 ## 🧠 How It Works
 
@@ -79,16 +79,16 @@ This is an illustrative workflow, not a claim that every impact is automatically
 
 ## ✨ Core Capabilities
 
-| Capability | Purpose |
-|---|---|
-| 🌍 Geopolitical risk research | Investigate events, policy changes, and potential disruptions. |
-| 🕸️ Propagation Intelligence | Explore relationships between events and potential downstream impacts. |
-| 🤖 AI-assisted risk briefs | Organize complex information into structured analysis. |
-| 🔎 Exposure research | Investigate relevant countries, industries, and trade dependencies. |
-| 📌 Watchlists and annotations | Preserve research context for ongoing investigations. |
-| 🧾 Evidence-aware analysis | Emphasize source traceability, uncertainty, and analytical limitations. |
+| Capability                    | Purpose                                                                 |
+| ----------------------------- | ----------------------------------------------------------------------- |
+| 🌍 Geopolitical risk research | Investigate events, policy changes, and potential disruptions.          |
+| 🕸️ Propagation Intelligence   | Explore relationships between events and potential downstream impacts.  |
+| 🤖 AI-assisted risk briefs    | Organize complex information into structured analysis.                  |
+| 🔎 Exposure research          | Investigate relevant countries, industries, and trade dependencies.     |
+| 📌 Watchlists and annotations | Preserve research context for ongoing investigations.                   |
+| 🧾 Evidence-aware analysis    | Emphasize source traceability, uncertainty, and analytical limitations. |
 
-*Capabilities should be retained in this table only where they are supported by the current implementation.*
+_Capabilities should be retained in this table only where they are supported by the current implementation._
 
 ## 🏗️ System Architecture
 
@@ -139,12 +139,12 @@ flowchart TB
   <img src="https://img.shields.io/badge/Backend-Lovable%20Cloud-70263f?style=flat-square" alt="Lovable Cloud" />
 </p>
 
-| Layer | Technology |
-|---|---|
-| Frontend | React 19, TypeScript |
-| Styling and components | Tailwind CSS v4, shadcn/ui |
-| Backend platform | Lovable Cloud |
-| Data-source ecosystem | World Bank, UN Comtrade, GDELT, ECB |
+| Layer                  | Technology                          |
+| ---------------------- | ----------------------------------- |
+| Frontend               | React 19, TypeScript                |
+| Styling and components | Tailwind CSS v4, shadcn/ui          |
+| Backend platform       | Lovable Cloud                       |
+| Data-source ecosystem  | World Bank, UN Comtrade, GDELT, ECB |
 
 External sources provide different types of information, including economic indicators, trade statistics, event data, and financial data. Their actual integration and usage depend on the application's current configuration.
 

@@ -76,6 +76,40 @@ criterion 9.
 
 ---
 
+## Task 6b — Complete repository error repair and verification
+
+**Status: IMPLEMENTED** (not VERIFIED — acceptance criterion 9, a green GitHub Actions run, has
+not been observed, and a Critical item outside the code remains open)
+
+**Original requirement.** Bring the repository to a clean, tested, production-buildable state;
+inspect routes and journeys; check data and security; document every issue with a final status.
+
+| #   | Acceptance criterion                         | Result                                                                                        |
+| --- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| 1   | TypeScript passes                            | Pass                                                                                          |
+| 2   | ESLint passes                                | Pass — 0 errors, 23 warnings                                                                  |
+| 3   | Formatting check passes                      | Pass — `bunx prettier --check .`                                                              |
+| 4   | Automated tests pass                         | Pass — 109 tests                                                                              |
+| 5   | Production build passes                      | Pass                                                                                          |
+| 6   | Security audit executed and assessed         | Done — 0 known vulnerabilities in production dependencies; database advisor findings assessed |
+| 7   | Critical workflows tested                    | Partly — see `QA_RELEASE_CHECKLIST.md` sections 2–4 and its "not run" rows                    |
+| 8   | No known critical or high defects unresolved | **Not met** — K01, K02, K03, K04 in `KNOWN_ISSUES.md` need the owner                          |
+| 9   | Latest GitHub Actions run succeeds           | **Not observed**                                                                              |
+
+**Issues.** 9 found and closed (E01–E09), listed with root cause and verification in
+`KNOWN_ISSUES.md`.
+
+**Files changed.** `.prettierignore`, `eslint.config.js`, `package.json`, `bun.lock`,
+`src/hooks/use-verified-data.ts`, `src/components/viz/SignalMatrix.tsx`,
+`src/routes/app/billing.tsx`, `src/routes/app/checkout/$product.tsx`, `src/styles.css`
+(formatting only), `public/manifest.webmanifest` (formatting only), `README.md`, `CHANGELOG.md`,
+`verification-reference.md` and existing `docs/*.md` (formatting only), new
+`docs/KNOWN_ISSUES.md`, `docs/QA_RELEASE_CHECKLIST.md`, this file.
+
+**Deployment status.** Committed. Not published; the published site was not re-tested.
+
+---
+
 ## Earlier tasks
 
 Statuses below are carried from the reports written at the time; none were re-tested in Task 6

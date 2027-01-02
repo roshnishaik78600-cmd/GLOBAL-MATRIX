@@ -1,6 +1,7 @@
 # Orizon reference redesign — verification
 
 ## Polishing audit — 19 October 2026, current pass
+
 - Partial implementation, not completion of all 15 sections. Homepage shows computed demo corpus counts/version/scenario date; progress now says percent read, not a loader. Actual corpus remains 12 events, 19 country profiles, 10 industries and 8 route nodes, below requested minimums. No real customer or company data fabricated.
 - Saved waitlist form was submitted through Pricing and the stored inquiry confirmed. No confirmation email or paid activation implied. Public inquiry submission validates input and atomically enforces five per hour by trusted-IP bucket and hashed email; source refreshes use service-only atomic reservations. Missing trusted address shares a conservative bucket.
 - Raw source_runs/source_locks are restricted to MFA admins; sanitized public summaries remain readable. Both listed security findings marked fixed. Separate observations-public-read warning remains for review because those are intended public connector observations.
@@ -13,6 +14,7 @@
 - Outstanding: requested corpus minimums; watchlist 1/10/50 entitlements; alerts/API/team features; onboarding/deletion/guest migration; AI streaming and remaining/copy/export controls; complete report-request fields, email and delivery promise; advanced map/graph/table accessibility; theme toggle; performance goals, monitoring and host security headers. Formal operator/contact/retention/refund/tax terms and real payment setup require owner details. Google/email delivery and second-user owner-data isolation remain unverified.
 
 ## Premium product experience — 19 October 2026
+
 - Business-focused homepage headline and an interactive event preview use the existing demonstration feed and chain queries. The chosen event carries into the Impact Graph. Supplier dependencies remain explicitly unmeasured; no live-news or customer-review claims were added.
 - Graph now leads its page. Keyboard-selectable nodes use larger hit areas and local selection, avoiding the global country drawer covering the network; the context panel displays actual edge labels/weights and links to evidence. The longer business workflow remains expandable.
 - Overview no longer waits for secondary macro readings before showing its exposure map. Loading state identifies the page and data being requested.
@@ -24,6 +26,7 @@
 - Evidence: `/tmp/browser/premium/` scripts, results and screenshots. Formal privacy/terms review, verified operator contact and live payment setup still require owner-provided information.
 
 ## Final black / burgundy transformation
+
 - User's latest dark brief supersedes the older white/lime theme documented below. Obsidian background, ivory type, burgundy actions and aubergine selection tokens replace green across existing chart/status aliases.
 - New `IntelligenceExperience.tsx`: full-bleed original globe scene with scroll-linked movement and animated geographic paths, alternating product compositions, selectable six-capability core with meaningful explanations and existing-route links.
 - Rebuilt `Landing.tsx` hero and section composition; `ReferenceStory.tsx` now uses seven propagation stages, explicit demonstration evidence/confidence/interval, translucent scroll-sensitive navigation, mobile menu and conversion CTA.
@@ -35,6 +38,7 @@
 - Compared against Orizon's freshly fetched live screenshot: recognizable centered visual/stage rhythm, but original GlobalMatrix geography and user-directed dark palette, not identical proprietary animation. Backend/schema/payment rules unchanged.
 
 ## Changed presentation files
+
 - `src/styles.css`: extracted white/ink/lime palette, shared executive aliases, centred story layouts, orbital linework, lightweight surfaces, mobile sizing.
 - `src/components/landing/ReferenceStory.tsx`: original ecosystem artwork, mobile navigation, section progress, five-stage event-driven story, footer.
 - `src/assets/intelligence-orbit.jpg`: original generated global-intelligence artwork; no Orizon assets copied.
@@ -46,6 +50,7 @@
 - `src/components/ui/button.tsx`: semantic destructive foreground token.
 
 ## Checks completed
+
 - Full reconstruction pass: added explicit report, directory, notebook, laboratory, register and atlas compositions to active pages. Event/country/industry reports have section indices and ordered full-width bands; country regional rosters and industry catalogues replace repeated cards. Sources use a connected register; billing pairs plan with ledger; auth is a centered form rather than a split marketing panel. Admin statistics and MFA gate presentation updated without changing permissions.
 - Overview rebuilt again to a centered visual masthead, numbered exploration stages and full-width interactive atlas. Graph and impact pages retain their actual network/nine-stage tools and add an event-driven five-stage narrative with supplier gaps explicitly unmeasured.
 - Homepage now follows seven ordered sections; scroll progress identifies the section at the reading threshold, verified by navigating to stage 05. Desktop navigation expands from 64px to 208px after hydration.
@@ -63,6 +68,7 @@
 - `/admin` displayed Two-step verification; no MFA secret was captured and no factor enrolled for testing. Post-code admin review remains unverified.
 
 ## Limitations
+
 - The reference's proprietary animated visual is replaced with original globe artwork and functional section/stage transitions, not an identical 3D animation.
 - Presentation now varies by analytical task throughout the page families; the existing analytical charts and inner controls are retained rather than replaced with static reference mockups. This is a close design-language adaptation, not a pixel-identical copy of Orizon's site or proprietary animation.
 - Live payments remain disabled pending the real QR/payment setup. Demo QR is labelled “DEMO QR — NOT FOR PAYMENT”.

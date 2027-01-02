@@ -3,6 +3,7 @@
 All notable changes to GlobalMatrix. Dates are UTC.
 
 ## 2026-11-23
+
 - Account settings: password change and self-service account deletion (saved research removed; order/payment records retained).
 - Header search no longer crashes a page when its data loads slowly.
 - Failed AI briefs no longer consume the daily allowance; previous saved briefs are kept if a replacement fails to save.

@@ -21,12 +21,12 @@ Verified on 1 January 2027. The engine changes are saved in this repository; the
 
 These are actual retained observation records queried after the browser tests. Times below are UTC on 1 January 2027 unless another date is stated. A successful dataset retrieval is not proof that every dataset from that source succeeded.
 
-| Source | Last verified dataset retrieval | Reference/index periods | Outcome this turn |
-|---|---|---|---|
-| World Bank | 05:41:24.936 | Annual histories, 2018–2025 | GDP, inflation, trade/GDP and population stored newer readings. GDP growth timed out; its 00:10:23.715 reading was retained, not replaced. |
-| UN Comtrade | 05:41:27.894 | 2025 | Manual refresh stored 9 reporter totals. 2026 complete totals were unavailable; fallback to 2025 was recorded explicitly. |
-| GDELT | Headlines 05:37:35.763 | Latest headline index time 05:30; attention caches include 26 December 2026 | Real headline records and publisher links verified. Attention refreshes were rate-limited; retained caches remain. No fresh attention success claimed. |
-| ECB | 05:20:18.408 | FX 31 December 2026; yields 29 December 2026 | Existing retained readings verified. No new successful ECB retrieval under the revised code was forced or claimed. |
+| Source      | Last verified dataset retrieval | Reference/index periods                                                     | Outcome this turn                                                                                                                                      |
+| ----------- | ------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| World Bank  | 05:41:24.936                    | Annual histories, 2018–2025                                                 | GDP, inflation, trade/GDP and population stored newer readings. GDP growth timed out; its 00:10:23.715 reading was retained, not replaced.             |
+| UN Comtrade | 05:41:27.894                    | 2025                                                                        | Manual refresh stored 9 reporter totals. 2026 complete totals were unavailable; fallback to 2025 was recorded explicitly.                              |
+| GDELT       | Headlines 05:37:35.763          | Latest headline index time 05:30; attention caches include 26 December 2026 | Real headline records and publisher links verified. Attention refreshes were rate-limited; retained caches remain. No fresh attention success claimed. |
+| ECB         | 05:20:18.408                    | FX 31 December 2026; yields 29 December 2026                                | Existing retained readings verified. No new successful ECB retrieval under the revised code was forced or claimed.                                     |
 
 GDELT headline retrievals during this turn began before the indexing-time correction finished; new UI reads explicitly disregard their legacy `published_at` value. No historical rows were rewritten.
 
@@ -34,12 +34,12 @@ At the final lock inspection, World Bank was eligible again at 05:56:24.936, GDE
 
 ## Cadence and publisher limitations
 
-| Source | Automatic policy | Manual floor | Failure backoff |
-|---|---|---|---|
-| World Bank | 6-hour cooldown; existing schedule every 6 hours | 1 hour | 15 minutes doubling to 12 hours |
-| Comtrade | 12-hour cooldown; existing schedule every 12 hours | 1 hour | 30 minutes doubling to 24 hours |
-| GDELT | 20-minute eligibility; existing schedule every 30 minutes | 10 minutes | 10 minutes doubling to 3 hours |
-| ECB | Business-day publication check after approximately 16:00 CET/CEST plus a buffer; existing hourly callback and 3-hour cooldown | 30 minutes | 30 minutes doubling to 12 hours |
+| Source     | Automatic policy                                                                                                              | Manual floor | Failure backoff                 |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------- |
+| World Bank | 6-hour cooldown; existing schedule every 6 hours                                                                              | 1 hour       | 15 minutes doubling to 12 hours |
+| Comtrade   | 12-hour cooldown; existing schedule every 12 hours                                                                            | 1 hour       | 30 minutes doubling to 24 hours |
+| GDELT      | 20-minute eligibility; existing schedule every 30 minutes                                                                     | 10 minutes   | 10 minutes doubling to 3 hours  |
+| ECB        | Business-day publication check after approximately 16:00 CET/CEST plus a buffer; existing hourly callback and 3-hour cooldown | 30 minutes   | 30 minutes doubling to 12 hours |
 
 These are application ceilings, not guarantees about vendor quotas. HTTP 429 remains a failure and does not erase retained observations. The GDELT transport keeps its existing spacing/retries. No provider rate limits were bypassed. Annual sources remain historical regardless of retrieval freshness; freshness thresholds remain separate from check intervals.
 

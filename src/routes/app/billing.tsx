@@ -59,7 +59,8 @@ function Billing() {
   if (!user)
     return (
       <div className="p-8 text-sm">
-        <p className="text-foreground">Sign in to see your plan and orders.</p>
+        <h1 className="text-2xl font-semibold text-foreground">Billing</h1>
+        <p className="mt-2 text-foreground">Sign in to see your plan and orders.</p>
         <Link
           to="/login"
           className="mt-3 inline-flex rounded-md bg-primary px-4 py-2 text-primary-foreground"
