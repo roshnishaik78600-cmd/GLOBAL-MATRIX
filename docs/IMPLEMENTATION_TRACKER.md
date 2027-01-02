@@ -55,6 +55,17 @@ component together with helpers/constants. Development-time hot-reload hint only
 production build. 7 are in stock `src/components/ui` files. Left unchanged because fixing them
 means moving exports between files, which is outside a formatting/CI task.
 
+**Clean-copy reproduction.** After the commit, the saved code was exported to an empty folder and
+all six commands were run there with a clean environment: install 0, tsc 0, eslint 0 (0 errors, 23
+warnings), vitest 109/109, build 0, audit 0. This is the closest local equivalent of a GitHub run;
+it does not replace one (GitHub may use a different Bun version).
+
+**Same risk elsewhere (not changed).** Five more platform-written files in
+`src/integrations/supabase/` (`client.ts`, `client.server.ts`, `auth-middleware.ts`,
+`auth-attacher.ts`, `cron-auth.ts`) currently pass lint and stay linted. If the platform rewrites
+one with different formatting, the same failure can return; the decision to exclude them is left
+to the owner.
+
 **Remaining issues.** Dependency audit gate is `critical` only; 30 lower-severity advisories exist
 below that gate (including the previously reported high-severity `zod` one).
 
