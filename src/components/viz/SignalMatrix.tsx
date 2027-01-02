@@ -51,7 +51,7 @@ export function SignalMatrix({ className }: { className?: string }) {
 
   const growth = useMemo(() => (macro.data ? macroSeries(macro.data) : new Map()), [macro.data]);
 
-  const rows = matrix?.rows ?? [];
+  const rows = useMemo(() => matrix?.rows ?? [], [matrix]);
 
   /** A focused country stays visible and pinned to the top of the ranking. */
   const focused = focus?.kind === "node" ? focus.id : null;
